@@ -1,0 +1,322 @@
+/**
+ * Styles of the multistage question type. Every selector is prefixed with .qms- or scoped to the plugin.
+ *
+ * @package    qtype_multistage
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/* Timeline. */
+.qms-timeline {
+    font-size: .875rem;
+}
+
+.qms-step {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .25rem .65rem .25rem .3rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 2rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-secondary-color);
+}
+
+.qms-step + .qms-step::before {
+    content: "";
+    display: inline-block;
+    width: 1.25rem;
+    height: 2px;
+    margin: 0 .4rem 0 -1rem;
+    background: var(--bs-border-color);
+}
+
+.qms-step-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    font-weight: 700;
+    font-size: .75rem;
+    background: var(--bs-secondary-bg);
+}
+
+.qms-step.is-done {
+    color: var(--bs-body-color);
+}
+
+.qms-step.is-done .qms-step-dot {
+    background: var(--bs-success);
+    color: #fff;
+}
+
+.qms-step.is-current {
+    border-color: var(--bs-primary);
+    color: var(--bs-body-color);
+    font-weight: 600;
+}
+
+.qms-step.is-current .qms-step-dot {
+    background: var(--bs-primary);
+    color: #fff;
+}
+
+.qms-step.is-upcoming {
+    border-style: dashed;
+}
+
+/* Stage cards. */
+.qms-stage.qms-locked {
+    background: var(--bs-tertiary-bg);
+}
+
+.qms-stage.qms-active {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 1px var(--bs-primary);
+}
+
+.qms-stage-label {
+    color: var(--bs-secondary-color);
+    font-weight: 400;
+    margin-right: .25rem;
+}
+
+.qms-intro > :last-child {
+    margin-bottom: 0;
+}
+
+/* Stage questions are shown without their own number and flag box. */
+.qms-child > .que {
+    margin: 0;
+}
+
+.qms-child > .que > .info {
+    display: none;
+}
+
+.qms-child > .que > .content {
+    margin: 0;
+}
+
+.qms-child > .que .formulation {
+    margin-bottom: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+}
+
+.qms-child > .que .outcome {
+    margin-top: .75rem;
+    margin-bottom: 0;
+}
+
+.qms-previous > summary {
+    cursor: pointer;
+    color: var(--bs-secondary-color);
+}
+
+.qms-root[aria-busy="true"] .qms-stages {
+    opacity: .6;
+    transition: opacity .2s;
+}
+
+/* Builder. */
+.qms-builder-body {
+    display: grid;
+    grid-template-columns: minmax(16rem, 2fr) 3fr;
+    min-height: 26rem;
+}
+
+@media (max-width: 991.98px) {
+    .qms-builder-body {
+        grid-template-columns: 1fr;
+    }
+}
+
+.qms-map {
+    border-right: 1px solid var(--bs-border-color);
+    background: var(--bs-tertiary-bg);
+    min-width: 0;
+}
+
+.qms-map-canvas {
+    position: relative;
+    overflow: auto;
+    padding: .5rem 1rem 1rem;
+    max-height: 36rem;
+}
+
+.qms-edges {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    color: var(--bs-secondary-color);
+    overflow: visible;
+}
+
+.qms-edge {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+}
+
+.qms-edge.is-selected {
+    stroke: var(--bs-primary);
+    stroke-width: 2;
+}
+
+.qms-edge-label {
+    font-size: 11px;
+    fill: var(--bs-body-color);
+    paint-order: stroke;
+    stroke: var(--bs-tertiary-bg);
+    stroke-width: 3px;
+}
+
+.qms-row {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 2.25rem;
+}
+
+.qms-row-loose {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: 0;
+}
+
+.qms-node {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    min-width: 9rem;
+    max-width: 13rem;
+    padding: .5rem .65rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .5rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    text-align: left;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+
+.qms-node:hover {
+    border-color: var(--bs-primary);
+}
+
+.qms-node.is-selected {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 2px var(--bs-primary);
+}
+
+.qms-node.is-empty {
+    border-style: dashed;
+}
+
+.qms-node-tags {
+    display: flex;
+    gap: .25rem;
+    min-height: 0;
+}
+
+.qms-node-tags:empty {
+    display: none;
+}
+
+.qms-node-title {
+    font-weight: 600;
+    font-size: .875rem;
+    line-height: 1.25;
+}
+
+.qms-node-meta {
+    font-size: .75rem;
+    color: var(--bs-secondary-color);
+}
+
+.qms-inspector {
+    min-width: 0;
+    max-height: 44rem;
+    overflow: auto;
+}
+
+.qms-penalty {
+    width: 5rem;
+}
+
+.qms-varname {
+    width: 9rem;
+}
+
+.qms-picker {
+    position: absolute;
+    z-index: 1060;
+    max-height: 14rem;
+    overflow: auto;
+    left: 0;
+    top: 100%;
+}
+
+.qms-results {
+    max-height: 26rem;
+    overflow: auto;
+}
+
+.qms-editframe {
+    height: 70vh;
+}
+
+.qms-editmodal .modal-dialog {
+    max-width: min(1100px, 96vw);
+}
+
+/* Validation marks in the builder. */
+.qms-node.has-issue {
+    border-color: var(--bs-danger);
+}
+
+.qms-node-issue {
+    position: absolute;
+    top: -.5rem;
+    right: -.5rem;
+    border-radius: 50%;
+    width: 1.25rem;
+    height: 1.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.qms-invalid {
+    border-color: var(--bs-danger) !important;
+    box-shadow: 0 0 0 1px var(--bs-danger);
+}
+
+.qms-warned {
+    border-color: var(--bs-warning) !important;
+}
+
+.qms-issuelist {
+    background: var(--bs-danger-bg-subtle);
+    color: var(--bs-danger-text-emphasis);
+    max-height: 12rem;
+    overflow: auto;
+}
+
+.qms-issuelist.is-warning {
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-warning-text-emphasis);
+}
+
+.qms-feedback {
+    margin: .25rem 0 .75rem;
+}

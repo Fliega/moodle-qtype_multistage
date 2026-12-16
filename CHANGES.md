@@ -1,0 +1,91 @@
+<!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
+# Changes
+
+## 1.0.9 (2026-12-12)
+
+- Fixed "Lock answer and continue" staying disabled the first time a student opened the question. The page
+  syncs the new stage state on that first visit, and the buttons were only enabled again after an error.
+  Leaving the page and coming back worked around it.
+- The problem list in the builder ("Check" and "to fix") was hard to read: grey links on a red background.
+  Warnings now show on a yellow background, errors on red, both with the dark text colour Bootstrap pairs with
+  that background, in light and dark mode.
+- Requires Moodle 5.1. Moodle 5.0 is no longer supported; CI runs on 5.1 to 5.3.
+
+## 1.0.8 (2026-12-12)
+
+- Submitting a quiz with stages left is supported and documented: locked stages count, an unlocked answer in the
+  active stage counts as it is, stages not reached count as zero. The question shows as "Incomplete answer".
+- In the last minute of a timed quiz every change is saved at once, because the quiz timer submits the page
+  without a submit event.
+- Tests for finishing with stages left and for a question that was never answered.
+
+## 1.0.7 (2026-12-12)
+
+- Stage questions are isolated on the page. After locking or reopening a stage, the page is saved and reloaded
+  (other answers and the scroll position are kept) instead of replacing the stages in place. Question type
+  scripts start once per page, so interactions keep working when the same type is used in several stages
+  (for example qtype_sc's strike-through stopped working in the second stage).
+- A previous try is shown as answer, result and feedback instead of a second copy of the same question.
+- The builder warns when two stages use the same question.
+- The web service no longer returns HTML or JavaScript.
+
+## 1.0.6 (2026-12-12)
+
+- Fixed "get_class(): Argument #1 must be of type object, null given" when a stage was locked: the web service now
+  prepares the page as core's fragment service does (URL, header, then collecting JavaScript) and ends the collection
+  afterwards.
+
+## 1.0.5 (2026-12-12)
+
+- Fixed "Template JS contains a script tag" after locking a stage: the JavaScript the server collects for the new
+  stage comes as script blocks (as with core fragments); the page now runs the code inside them and loads external
+  scripts, as core/fragment does.
+
+## 1.0.4 (2026-12-12)
+
+- Fixed "Call to undefined method question_attempt::has_steps()": that method is protected in core; the number of
+  steps is used instead.
+- The XML import no longer calls the protected qformat_default::error(); a stage question that cannot be found is
+  reported with a notification.
+- Every core method the plugin calls was checked for existence and public visibility in Moodle 5.0 and 5.3.
+
+## 1.0.3 (2026-12-12)
+
+- Fixed "Class question_engine not found" when a stage was saved or locked: web service, cron, privacy and file
+  requests now load the question engine (questionlib.php) and, for quizzes, mod/quiz/locallib.php themselves.
+
+## 1.0.2 (2026-12-12)
+
+- Fixed "Class qtype_multistage\\local\\adapter\\adapter\\numerical not found": the adapter registry referred to its
+  classes through a wrong alias.
+- Starting a question no longer writes anything. Core starts questions in temporary usages (for example on the quiz
+  editing page); the stage usage is now created when the student first opens the question, and reused after that.
+- Clear messages when a stage cannot be used: deleted question, question type not installed (often a third-party
+  type), question that fails to load, or no access. Students see which stage is affected and are asked to tell their
+  teacher; the builder and the save check name the question and the missing type.
+- Question types without an adapter of their own (for example third-party types) work through the generic adapter.
+  The builder warns when error carried forward is set for such a type, since only texts receive variables there.
+- A broken adapter added by another plugin through the hook is skipped with a developer message.
+
+## 1.0.1 (2026-12-12)
+
+- Upgrade repairs sites that had tables of an earlier, different multistage build: old tables are kept under
+  qtype_msold_* and the plugin tables are created again ("null value in column correctfeedback").
+- The builder gets its settings from a data attribute instead of a long js_call_amd() argument (debugging warning).
+- Clearer validation: every problem is shown next to its field and on the stage in the flow map, with a list
+  that jumps to the field. New checks for empty and duplicated names, rules that are never reached, empty rule
+  values, scores out of range, invalid patterns, loops and stages without weight. Errors found on save are shown
+  in the builder, naming the stage by its title.
+- A question without stages shows a notice instead of failing.
+
+## 1.0.0 (2026-12-12)
+
+First release.
+
+- Stages from any question type, run in a hidden question usage per attempt.
+- Scenario builder with flow map, stage inspector, bank picker, in-place question editor, presets and JSON import/export.
+- Branching rules, variables, calculations and error carried forward (numerical, short answer, calculated, STACK).
+- Strict, reopen-with-penalty and free navigation; immediate or silent stage feedback with retries.
+- Weighted, final-stage and optimal-path grading; manual grading for essay stages.
+- Web services, events, privacy provider, backup and restore, cleanup task.
+- Moodle 5.0 to 5.3.

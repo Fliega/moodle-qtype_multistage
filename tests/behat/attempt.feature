@@ -1,0 +1,50 @@
+@qtype @qtype_multistage @javascript
+Feature: Students work through the stages of a multistage question
+  In order to solve a problem step by step
+  As a student
+  I need to lock each stage and continue on the path my answers lead to
+
+  Background:
+    Given the following "users" exist:
+      | username | firstname | lastname |
+      | student1 | Lena      | Müller   |
+    And the following "courses" exist:
+      | fullname                  | shortname |
+      | Grundlagen der Datenbanken | DB1      |
+    And the following "course enrolments" exist:
+      | user     | course | role    |
+      | student1 | DB1    | student |
+    And the following "activities" exist:
+      | activity | name           | course | preferredbehaviour |
+      | quiz     | Outage drill   | DB1    | deferredfeedback   |
+    And the multistage sample question is in quiz "Outage drill"
+
+  Scenario: Lock two stages, see the piped variable and finish
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    Then I should see "Triage"
+    # The first visit syncs the stage state; the button must still be usable afterwards.
+    And the "Lock answer and continue" "button" should be enabled
+    And I set the field "Answer" to "45"
+    And I press "Lock answer and continue"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    Then I should see "Data recovery"
+    And I should see "You have $1800 left."
+    And the page should meet accessibility standards
+    And I set the field "Answer" to "54000"
+    And I press "Lock answer and continue"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    And I should see "You have completed all stages of this question."
+    And I press "Finish attempt ..."
+    And I press "Submit all and finish"
+    And I click on "Submit all and finish" "button" in the "Submit all your answers and finish?" "dialogue"
+    Then I should see "10.00 out of 10.00"
+
+  Scenario: An unlocked answer is kept when the page is left
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I set the field "Answer" to "45"
+    And I press "Finish attempt ..."
+    And I press "Submit all and finish"
+    And I click on "Submit all and finish" "button" in the "Submit all your answers and finish?" "dialogue"
+    Then I should see "3.33 out of 10.00"

@@ -1,0 +1,107 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template qtype_multistage/attempt
+
+    Stage area of a multistage question: timeline, locked stages and the active stage.
+
+    Example context (json):
+    {
+        "uniqid": "question-5-2-ms",
+        "qubaid": 5,
+        "slot": 2,
+        "editable": true,
+        "showtimeline": true,
+        "terminal": false,
+        "timeline": [
+            {"number": 1, "title": "Triage", "done": true, "statuslabel": "Locked"},
+            {"number": 2, "title": "Data integrity recovery", "current": true, "statuslabel": "Current stage"},
+            {"number": 3, "title": "Up to 1 more stage", "upcoming": true, "statuslabel": "Not reached yet"}
+        ],
+        "stages": [
+            {"number": 1, "key": "s1", "title": "Triage", "locked": true, "intro": "<p>Latency spiked.</p>",
+             "content": "<div class=\"que\">Answer: Failover</div>", "summary": "", "showscore": true,
+             "score": "2.00 / 2.00", "canreopen": false, "reopenlabel": "Reopen Triage"},
+            {"number": 2, "key": "s2a", "title": "Data integrity recovery", "active": true, "editable": true,
+             "intro": "<p>Your failover left $1800.</p>", "content": "<div class=\"que\">Answer box</div>",
+             "worth": "Worth 4.00 marks", "retryinfo": "", "previous": "", "commitlabel": "Lock answer and continue"}
+        ]
+    }
+}}
+<div class="qms-root" id="{{uniqid}}" data-qms-root data-qubaid="{{qubaid}}" data-slot="{{slot}}">
+    {{#showtimeline}}
+    <ol class="qms-timeline list-unstyled d-flex flex-wrap align-items-center gap-2 mb-3"
+        aria-label="{{#str}}progress, qtype_multistage{{/str}}">
+        {{#timeline}}
+        <li class="qms-step{{#done}} is-done{{/done}}{{#current}} is-current{{/current}}{{#upcoming}} is-upcoming{{/upcoming}}"
+            {{#current}}aria-current="step"{{/current}}>
+            <span class="qms-step-dot" aria-hidden="true">{{#done}}&#10003;{{/done}}{{#current}}{{number}}{{/current}}{{#upcoming}}&#8230;{{/upcoming}}</span>
+            <span class="qms-step-title">{{title}}</span>
+            <span class="visually-hidden">({{statuslabel}})</span>
+        </li>
+        {{/timeline}}
+    </ol>
+    {{/showtimeline}}
+    <div class="qms-stages">
+        {{#stages}}
+        <section class="qms-stage card mb-3{{#locked}} qms-locked{{/locked}}{{#active}} qms-active{{/active}}"
+                 data-stagekey="{{key}}" aria-labelledby="{{uniqid}}-h{{number}}">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2 py-2">
+                <h4 class="h6 mb-0 me-auto" id="{{uniqid}}-h{{number}}">
+                    <span class="qms-stage-label">{{#str}}stagenumber, qtype_multistage, {{number}}{{/str}}</span>
+                    {{title}}
+                </h4>
+                {{#locked}}
+                    <span class="badge rounded-pill text-bg-secondary">{{#str}}stagelocked, qtype_multistage{{/str}}</span>
+                    {{#showscore}}<span class="badge rounded-pill text-bg-light border qms-score">{{score}}</span>{{/showscore}}
+                    {{#canreopen}}
+                    <button type="button" class="btn btn-link btn-sm p-0" data-action="qms-reopen" data-stagekey="{{key}}">
+                        {{reopenlabel}}
+                    </button>
+                    {{/canreopen}}
+                {{/locked}}
+                {{#active}}<span class="badge rounded-pill text-bg-primary">{{worth}}</span>{{/active}}
+            </div>
+            <div class="card-body">
+                {{#intro}}<div class="qms-intro mb-3">{{{intro}}}</div>{{/intro}}
+                {{#retryinfo}}<div class="alert alert-warning py-2 mb-3">{{retryinfo}}</div>{{/retryinfo}}
+                {{#previous}}
+                <details class="qms-previous mb-3">
+                    <summary>{{#str}}previoustry, qtype_multistage{{/str}}</summary>
+                    {{{previous}}}
+                </details>
+                {{/previous}}
+                <div class="qms-child"{{#active}} data-qms-active{{/active}}>{{{content}}}</div>
+                {{#summary}}
+                <p class="qms-summary mb-0"><strong>{{#str}}yourresponse, qtype_multistage{{/str}}</strong> {{summary}}</p>
+                {{/summary}}
+                {{#active}}{{#editable}}
+                <div class="qms-actions d-flex flex-wrap align-items-center gap-2 mt-3">
+                    <span class="qms-status small text-body-secondary me-auto" data-qms-status aria-live="polite"></span>
+                    <button type="button" class="btn btn-primary" data-action="qms-commit">
+                        {{commitlabel}} <span aria-hidden="true">&rarr;</span>
+                    </button>
+                </div>
+                {{/editable}}{{/active}}
+            </div>
+        </section>
+        {{/stages}}
+        {{#terminal}}
+        <div class="alert alert-success mb-0" role="status">{{#str}}completed, qtype_multistage{{/str}}</div>
+        {{/terminal}}
+    </div>
+</div>

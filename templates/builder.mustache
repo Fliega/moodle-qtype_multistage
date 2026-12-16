@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template qtype_multistage/builder
+
+    Host of the stage builder. amd/src/builder.js fills the flow map and the stage inspector.
+    Without JavaScript the JSON field below the builder is used instead.
+
+    Example context (json):
+    {
+        "uniqid": "qms-builder-1",
+        "config": "{\"contextid\": 40, \"cmid\": 7, \"childcategory\": 12, \"qtypes\": [], \"returnurl\": \"/question/type/multistage/childsaved.php\", \"maxstages\": 50}"
+    }
+}}
+<div class="qms-builder border rounded" id="{{uniqid}}" data-qms-builder data-qms-config="{{config}}" hidden>
+    <div class="qms-builder-toolbar d-flex flex-wrap align-items-center gap-2 p-2 border-bottom">
+        <strong class="me-auto">{{#str}}buildertitle, qtype_multistage{{/str}}</strong>
+        <span class="qms-validity small" data-qms-validity aria-live="polite"></span>
+        <div class="dropdown">
+            <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown"
+                    aria-expanded="false">{{#str}}presets, qtype_multistage{{/str}}</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><button type="button" class="dropdown-item" data-qms-preset="linear">{{#str}}preset_linear, qtype_multistage{{/str}}</button></li>
+                <li><button type="button" class="dropdown-item" data-qms-preset="branching">{{#str}}preset_branching, qtype_multistage{{/str}}</button></li>
+                <li><button type="button" class="dropdown-item" data-qms-preset="ecf">{{#str}}preset_ecf, qtype_multistage{{/str}}</button></li>
+            </ul>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-qms-action="import">{{#str}}importjson, qtype_multistage{{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-qms-action="export">{{#str}}exportjson, qtype_multistage{{/str}}</button>
+    </div>
+    <div class="qms-issuelist border-bottom px-3 py-2" id="{{uniqid}}-issues" data-qms-issuelist hidden></div>
+    <div data-qms-servererrors></div>
+    <div class="qms-builder-body">
+        <div class="qms-map" data-qms-map>
+            <h5 class="h6 px-3 pt-3 mb-2">{{#str}}flowmap, qtype_multistage{{/str}}</h5>
+            <div class="qms-map-canvas" data-qms-canvas></div>
+            <div class="p-3 pt-2">
+                <button type="button" class="btn btn-outline-primary btn-sm w-100" data-qms-action="addstage">
+                    + {{#str}}addstage, qtype_multistage{{/str}}
+                </button>
+            </div>
+        </div>
+        <div class="qms-inspector" data-qms-inspector aria-live="polite"></div>
+    </div>
+</div>

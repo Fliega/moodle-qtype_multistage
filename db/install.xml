@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="question/type/multistage/db" VERSION="20261212" COMMENT="XMLDB file for the multistage question type"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../../lib/xmldb/xmldb.xsd"
+>
+  <TABLES>
+    <TABLE NAME="qtype_multistage_options" COMMENT="Options for multistage questions">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The multistage question"/>
+        <FIELD NAME="navmode" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="strict" SEQUENCE="false" COMMENT="strict, backtrack or free"/>
+        <FIELD NAME="backtrackpenalty" TYPE="number" LENGTH="12" NOTNULL="true" DEFAULT="0.1000000" SEQUENCE="false" DECIMALS="7" COMMENT="Fraction deducted for each reopened stage in backtrack mode"/>
+        <FIELD NAME="feedbackmode" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="immediate" SEQUENCE="false" COMMENT="silent or immediate"/>
+        <FIELD NAME="grademethod" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="weighted" SEQUENCE="false" COMMENT="weighted, terminal or pathbonus"/>
+        <FIELD NAME="pathmultiplier" TYPE="number" LENGTH="12" NOTNULL="true" DEFAULT="1.1000000" SEQUENCE="false" DECIMALS="7" COMMENT="Multiplier for an optimal path when grademethod is pathbonus"/>
+        <FIELD NAME="retrypenalty" TYPE="number" LENGTH="12" NOTNULL="true" DEFAULT="0.1000000" SEQUENCE="false" DECIMALS="7" COMMENT="Fraction deducted from a stage for each retry"/>
+        <FIELD NAME="ecfmode" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="dynamic" SEQUENCE="false" COMMENT="strict or dynamic error carried forward"/>
+        <FIELD NAME="showtimeline" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Show the progress timeline to students"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="questionid" TYPE="foreign-unique" FIELDS="questionid" REFTABLE="question" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="qtype_multistage_stages" COMMENT="Stages of a multistage question">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The multistage question"/>
+        <FIELD NAME="stagekey" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false" COMMENT="Identifier used in variables, for example s1"/>
+        <FIELD NAME="title" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Stage title shown to students"/>
+        <FIELD NAME="childquestionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The question asked in this stage"/>
+        <FIELD NAME="alwayslatest" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Use the latest ready version of the child when a stage starts"/>
+        <FIELD NAME="contextintro" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Narrative shown above the question, supports variables"/>
+        <FIELD NAME="contextintroformat" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="4" SEQUENCE="false" COMMENT="Format of contextintro"/>
+        <FIELD NAME="weight" TYPE="number" LENGTH="12" NOTNULL="true" DEFAULT="1.0000000" SEQUENCE="false" DECIMALS="7" COMMENT="Weight of the stage in the grade"/>
+        <FIELD NAME="isinitial" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 for the start stage"/>
+        <FIELD NAME="maxretries" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Retries allowed before the stage locks"/>
+        <FIELD NAME="ecfexpr" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Expression giving the correct answer from earlier stages"/>
+        <FIELD NAME="exportsjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Variables this stage exports, as JSON"/>
+        <FIELD NAME="isoptimal" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Part of the optimal path"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Order in the builder"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="questionid" TYPE="foreign" FIELDS="questionid" REFTABLE="question" REFFIELDS="id"/>
+        <KEY NAME="childquestionid" TYPE="foreign" FIELDS="childquestionid" REFTABLE="question" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="question_stagekey" UNIQUE="true" FIELDS="questionid, stagekey"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="qtype_multistage_transitions" COMMENT="Branching rules between stages">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="fromstageid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Stage the rule belongs to"/>
+        <FIELD NAME="tostageid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Next stage, NULL ends the question"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Rules are checked in this order"/>
+        <FIELD NAME="conditiontype" TYPE="char" LENGTH="30" NOTNULL="true" DEFAULT="always" SEQUENCE="false" COMMENT="always, fraction_gte, fraction_lt, response_regex or var_expr"/>
+        <FIELD NAME="conditionvalue" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Value or expression for the condition"/>
+        <FIELD NAME="setvarsjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Variables set when the rule is taken, as JSON"/>
+        <FIELD NAME="pathpenalty" TYPE="number" LENGTH="12" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="7" COMMENT="Fraction deducted when the rule is taken"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fromstageid" TYPE="foreign" FIELDS="fromstageid" REFTABLE="qtype_multistage_stages" REFFIELDS="id"/>
+        <KEY NAME="tostageid" TYPE="foreign" FIELDS="tostageid" REFTABLE="qtype_multistage_stages" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="qtype_multistage_shadows" COMMENT="Question usages that hold the stages of one attempt">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="questionusageid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The hidden usage"/>
+        <FIELD NAME="questionattemptid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The multistage attempt that owns the usage, set on first use"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="questionusageid" TYPE="foreign-unique" FIELDS="questionusageid" REFTABLE="question_usages" REFFIELDS="id"/>
+        <KEY NAME="questionattemptid" TYPE="foreign" FIELDS="questionattemptid" REFTABLE="question_attempts" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated"/>
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>
