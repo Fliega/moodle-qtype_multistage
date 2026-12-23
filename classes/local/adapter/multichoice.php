@@ -16,8 +16,6 @@
 
 namespace qtype_multistage\local\adapter;
 
-use qtype_multistage\local\piping;
-
 /**
  * Choice questions: variables in the choice texts. The raw value is the chosen text.
  *
@@ -27,7 +25,6 @@ use qtype_multistage\local\piping;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class multichoice extends generic {
-
     #[\Override]
     public function qtypes(): array {
         return ['multichoice', 'truefalse'];
@@ -38,7 +35,7 @@ class multichoice extends generic {
         parent::prepare($question, $vars, $ecfvalue);
         if (!empty($question->answers) && $question instanceof \qtype_multichoice_base) {
             foreach ($question->answers as $answer) {
-                $answer->answer = piping::apply((string)$answer->answer, $vars);
+                $this->pipe($answer, 'answer', $vars);
             }
         }
     }

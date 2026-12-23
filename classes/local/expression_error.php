@@ -27,7 +27,6 @@ namespace qtype_multistage\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class expression_error extends \Exception {
-
     /** @var string string key */
     public string $key;
 

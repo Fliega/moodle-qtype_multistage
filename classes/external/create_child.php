@@ -37,7 +37,6 @@ require_once($CFG->libdir . '/questionlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class create_child extends external_api {
-
     /**
      * Parameters.
      *

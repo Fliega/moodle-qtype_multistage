@@ -32,7 +32,6 @@ use question_engine;
  * @covers     \qtype_multistage
  */
 final class engine_test extends \advanced_testcase {
-
     /** @var \question_usage_by_activity parent usage */
     private $quba;
 
@@ -151,7 +150,7 @@ final class engine_test extends \advanced_testcase {
         $this->assertSame('s2b', $engine->state->active->key);
         $this->answer($engine, '1');
         $this->quba->finish_all_questions();
-        // (0 * 1 + 1 * 2) / 3 - 0.1.
+        // Weighted mean minus the penalty: (0 * 1 + 1 * 2) / 3 - 0.1.
         $this->assertEqualsWithDelta(2 / 3 - 0.1, $this->quba->get_question_fraction($this->slot), 1e-7);
     }
 
@@ -174,6 +173,7 @@ final class engine_test extends \advanced_testcase {
             'slots' => (string)$this->slot,
             $parent . ':sequencecheck' => $qa->get_sequence_check_count(),
             $parent . '_state' => '{"history":[{"key":"s1","fraction":1}],"active":null}',
+            $parent . 'state' => '{"history":[{"key":"s1","fraction":1}],"active":null}',
         ]);
         $this->assertSame($before, $this->quba->get_question_attempt($this->slot)->get_num_steps());
         question_engine::save_questions_usage_by_activity($this->quba);
@@ -254,6 +254,31 @@ final class engine_test extends \advanced_testcase {
     }
 
     /**
+     * Attempts from version 1.0.9 or earlier keep their path in a regrade after the update.
+     */
+    public function test_regrade_of_older_attempt(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/upgradelib.php');
+        require_once($CFG->dirroot . '/question/type/multistage/db/upgrade.php');
+        $this->start();
+        $engine = $this->engine();
+        $this->answer($engine, '45');
+        $this->answer($engine, '54000');
+        $this->quba->finish_all_questions();
+        question_engine::save_questions_usage_by_activity($this->quba);
+        $DB->set_field('question_attempt_step_data', 'name', '_state', ['name' => 'state']);
+        set_config('version', 2026122300, 'qtype_multistage');
+        $this->assertTrue(xmldb_qtype_multistage_upgrade(2026122300));
+        $this->assertSame(1, $DB->count_records('question_attempt_step_data', ['name' => '_state']));
+
+        engine::reset_cache();
+        $quba = question_engine::load_questions_usage_by_activity($this->quba->get_id());
+        $this->assertEqualsWithDelta(1.0, $quba->get_question_fraction($this->slot), 1e-7);
+        $quba->regrade_all_questions(true);
+        $this->assertEqualsWithDelta(1.0, $quba->get_question_fraction($this->slot), 1e-7);
+    }
+
+    /**
      * Stage questions are in use, and deleting the parent keeps bank questions.
      */
     public function test_in_use_and_delete(): void {
@@ -297,8 +322,11 @@ final class engine_test extends \advanced_testcase {
         $xmldb->loadXMLStructure();
         foreach ($xmldb->getStructure()->getTables() as $table) {
             $expected = array_map(fn($field) => $field->getName(), $table->getFields());
-            $this->assertEqualsCanonicalizing($expected, array_keys($DB->get_columns($table->getName(), false)),
-                $table->getName());
+            $this->assertEqualsCanonicalizing(
+                $expected,
+                array_keys($DB->get_columns($table->getName(), false)),
+                $table->getName()
+            );
         }
         $this->assertSame([], qtype_multistage_repair_schema());
     }

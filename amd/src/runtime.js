@@ -22,6 +22,8 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+/* eslint-disable promise/no-nesting */
+
 import Ajax from 'core/ajax';
 import Notification from 'core/notification';
 import Pending from 'core/pending';
@@ -141,7 +143,7 @@ class Runtime {
                 }
                 e.preventDefault();
                 const submitter = e.submitter || null;
-                Promise.all(pending.map((r) => r.saveDraft())).finally(() => {
+                Promise.all(pending.map((r) => r.saveDraft())).catch(() => null).finally(() => {
                     this.form.dataset.qmsFlushed = '1';
                     if (typeof this.form.requestSubmit === 'function') {
                         this.form.requestSubmit(submitter);

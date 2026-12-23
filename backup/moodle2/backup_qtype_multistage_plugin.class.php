@@ -36,7 +36,6 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class backup_qtype_multistage_plugin extends backup_qtype_plugin {
-
     /**
      * Structure of the question data.
      *
@@ -65,8 +64,11 @@ class backup_qtype_multistage_plugin extends backup_qtype_plugin {
 
         $options->set_source_table('qtype_multistage_options', ['questionid' => backup::VAR_PARENTID]);
         $stage->set_source_table('qtype_multistage_stages', ['questionid' => backup::VAR_PARENTID], 'sortorder ASC');
-        $transition->set_source_table('qtype_multistage_transitions', ['fromstageid' => backup::VAR_PARENTID],
-            'sortorder ASC');
+        $transition->set_source_table(
+            'qtype_multistage_transitions',
+            ['fromstageid' => backup::VAR_PARENTID],
+            'sortorder ASC'
+        );
 
         return $plugin;
     }

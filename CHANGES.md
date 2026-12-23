@@ -1,6 +1,24 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changes
 
+## 1.0.10 (2026-12-23)
+
+- Fixed: regrading a quiz lost the stages a student had answered, and with them the marks of the question. The update
+  prepares stored attempts for a regrade. Attempts that were regraded with an earlier version cannot be repaired; check
+  the marks of such quizzes.
+- Fixed: with PHP 8.3 or later, restoring any course or activity failed as soon as this plugin was installed, because
+  of a wrong attribute in its restore class. A test now restores a multistage question from a backup file.
+- Security: a restore no longer attaches a question that is not in the backup, unless the backup is from the same site
+  and the person who restores it may use that question. Otherwise the stage stays without a question, and the log of the
+  restore names it.
+- Security: stages can only be answered where the quiz would accept an answer: not on earlier pages of a quiz with
+  sequential navigation, and not without the right to attempt the quiz.
+- Security: answers that a later stage shows appear exactly as typed. They are no longer read as Markdown, as a
+  placeholder of the question type or as a script address in a link.
+- Security: the privacy export shows marks and feedback of stages only if the quiz shows them to the student.
+- Files in stage questions follow the checks of the quiz, and files of the stage feedback stay hidden while the feedback is.
+- The page that closes the question editor in the builder checks the session key.
+
 ## 1.0.9 (2026-12-12)
 
 - Fixed "Lock answer and continue" staying disabled the first time a student opened the question. The page

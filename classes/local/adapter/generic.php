@@ -33,7 +33,6 @@ require_once($CFG->libdir . '/questionlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class generic implements adapter {
-
     #[\Override]
     public function qtypes(): array {
         return [];
@@ -46,19 +45,34 @@ class generic implements adapter {
 
     #[\Override]
     public function prepare(\question_definition $question, array $vars, $ecfvalue): void {
-        $question->questiontext = piping::apply((string)$question->questiontext, $vars);
-        $question->generalfeedback = piping::apply((string)$question->generalfeedback, $vars);
-        foreach (['correctfeedback', 'partiallycorrectfeedback', 'incorrectfeedback'] as $field) {
-            if (isset($question->$field) && is_string($question->$field)) {
-                $question->$field = piping::apply($question->$field, $vars);
-            }
+        foreach (
+            ['questiontext', 'generalfeedback', 'correctfeedback', 'partiallycorrectfeedback',
+                'incorrectfeedback'] as $field
+        ) {
+            $this->pipe($question, $field, $vars);
         }
         if (!empty($question->answers) && is_array($question->answers)) {
             foreach ($question->answers as $answer) {
-                if (isset($answer->feedback) && is_string($answer->feedback)) {
-                    $answer->feedback = piping::apply($answer->feedback, $vars);
-                }
+                $this->pipe($answer, 'feedback', $vars);
             }
+        }
+    }
+
+    /**
+     * Put variables into a text of a question or an answer. The text becomes HTML if it has placeholders.
+     *
+     * @param object $target question or answer
+     * @param string $field name of the text; the format is in the field with "format" added
+     * @param array $vars variables
+     */
+    protected function pipe(object $target, string $field, array $vars): void {
+        if (!isset($target->$field) || !is_string($target->$field)) {
+            return;
+        }
+        $oldformat = (int)($target->{$field . 'format'} ?? FORMAT_HTML);
+        [$target->$field, $format] = piping::apply_formatted($target->$field, $oldformat, $vars);
+        if ($format !== $oldformat) {
+            $target->{$field . 'format'} = $format;
         }
     }
 

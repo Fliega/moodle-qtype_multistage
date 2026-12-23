@@ -1,3 +1,5 @@
+/* The validator does not know min(), max() and clamp(). */
+/* stylelint-disable csstree/validator */
 /**
  * Styles of the multistage question type. Every selector is prefixed with .qms- or scoped to the plugin.
  *
@@ -297,11 +299,13 @@
 }
 
 .qms-invalid {
+    /* stylelint-disable-next-line declaration-no-important */
     border-color: var(--bs-danger) !important;
     box-shadow: 0 0 0 1px var(--bs-danger);
 }
 
 .qms-warned {
+    /* stylelint-disable-next-line declaration-no-important */
     border-color: var(--bs-warning) !important;
 }
 

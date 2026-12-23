@@ -23,6 +23,7 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use qtype_multistage\local\access;
 use qtype_multistage\local\engine;
 use qtype_multistage\local\grader;
 use qtype_multistage\local\piping;
@@ -36,7 +37,6 @@ use qtype_multistage\local\piping;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_multistage_renderer extends qtype_renderer {
-
     #[\Override]
     public function formulation_and_controls(question_attempt $qa, question_display_options $options) {
         $question = $qa->get_question();
@@ -73,7 +73,6 @@ class qtype_multistage_renderer extends qtype_renderer {
      * @return string HTML
      */
     public function stages(question_attempt $qa, question_display_options $options, ?engine $engine = null): string {
-        global $PAGE;
         /** @var qtype_multistage_question $question */
         $question = $qa->get_question();
         $engine = $engine ?? engine::for_attempt($qa);
@@ -111,7 +110,7 @@ class qtype_multistage_renderer extends qtype_renderer {
                 'title' => format_string($entry->title),
                 'locked' => true,
                 'intro' => $stage ? $this->intro($stage, $entry->vars, $qa) : '',
-                'content' => $this->child($quba, (int)$entry->slot, $options, true, $reviewing, $showscores),
+                'content' => $this->child($quba, (int)$entry->slot, $options, true, $qa),
                 'summary' => $quba && in_array((int)$entry->slot, $quba->get_slots()) ? '' : s($entry->clean),
                 'showscore' => $showscores,
                 'score' => $fraction === null ? get_string('requiresgrading', 'question')
@@ -137,7 +136,7 @@ class qtype_multistage_renderer extends qtype_renderer {
                 'title' => $stage ? format_string($stage->title) : s($state->active->key),
                 'active' => true,
                 'intro' => $stage ? $this->intro($stage, $state->active->vars, $qa) : '',
-                'content' => $this->child($shadow, (int)$state->active->slot, $options, !$editable, $reviewing, $showscores),
+                'content' => $this->child($shadow, (int)$state->active->slot, $options, !$editable, $qa),
                 'previous' => !empty($state->active->prevslot) && !$reviewing
                     ? $this->previous_try($shadow, (int)$state->active->prevslot, $options) : '',
                 'worth' => get_string('stageworth', 'qtype_multistage', format_float($stagemax, 2)),
@@ -160,7 +159,7 @@ class qtype_multistage_renderer extends qtype_renderer {
 
         $html = $this->render_from_template('qtype_multistage/attempt', $context);
         if ($editable) {
-            $PAGE->requires->js_call_amd('qtype_multistage/runtime', 'init', [[
+            $this->page->requires->js_call_amd('qtype_multistage/runtime', 'init', [[
                 'id' => $context['uniqid'],
                 'qubaid' => $context['qubaid'],
                 'slot' => $context['slot'],
@@ -182,10 +181,13 @@ class qtype_multistage_renderer extends qtype_renderer {
         if (trim($stage->intro) === '') {
             return '';
         }
-        // Values are escaped before Markdown runs, and format_text cleans the result.
-        $text = piping::apply($stage->intro, $vars, true);
-        return format_text($text, $stage->introformat ?: FORMAT_MARKDOWN,
-            ['context' => context::instance_by_id($qa->get_question()->contextid, IGNORE_MISSING) ?: null]);
+        // Values are inserted after Markdown has run, and format_text cleans the result.
+        [$text, $format] = piping::apply_formatted($stage->intro, (int)($stage->introformat ?: FORMAT_MARKDOWN), $vars);
+        return format_text(
+            $text,
+            $format,
+            ['context' => context::instance_by_id($qa->get_question()->contextid, IGNORE_MISSING) ?: null]
+        );
     }
 
     /**
@@ -229,32 +231,25 @@ class qtype_multistage_renderer extends qtype_renderer {
      * @param int $slot slot
      * @param question_display_options $parent options of the parent question
      * @param bool $locked show read-only
-     * @param bool $reviewing the parent attempt is finished
-     * @param bool $showscores show marks and feedback while the attempt is in progress
+     * @param question_attempt $qa parent attempt
      * @return string HTML
      */
-    private function child(?question_usage_by_activity $quba, int $slot, question_display_options $parent, bool $locked,
-            bool $reviewing, bool $showscores): string {
+    private function child(
+        ?question_usage_by_activity $quba,
+        int $slot,
+        question_display_options $parent,
+        bool $locked,
+        question_attempt $qa
+    ): string {
         if (!$quba || !in_array($slot, $quba->get_slots())) {
             return '';
         }
-        $options = clone $parent;
+        $options = access::stage_options($qa, $parent, $locked);
         $options->flags = question_display_options::HIDDEN;
         $options->history = question_display_options::HIDDEN;
         $options->manualcomment = question_display_options::HIDDEN;
         $options->editquestionparams = [];
         $options->readonly = $parent->readonly || $locked;
-        if (!$reviewing) {
-            $visible = $locked && $showscores ? question_display_options::VISIBLE : question_display_options::HIDDEN;
-            $options->correctness = $visible;
-            $options->feedback = $visible;
-            $options->numpartscorrect = $visible;
-            $options->generalfeedback = $visible;
-            $options->marks = $locked && $showscores ? question_display_options::MARK_AND_MAX
-                : question_display_options::MAX_ONLY;
-            // The right answer is never shown during the attempt, so later stages cannot leak it.
-            $options->rightanswer = question_display_options::HIDDEN;
-        }
         return $quba->render_question($slot, $options);
     }
 }

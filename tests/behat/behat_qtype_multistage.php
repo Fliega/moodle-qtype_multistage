@@ -36,7 +36,6 @@ require_once(__DIR__ . '/../../../../../lib/behat/behat_base.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class behat_qtype_multistage extends behat_base {
-
     /**
      * Create the branching sample question, with its stage questions, in a quiz's question bank and add it to the quiz.
      *

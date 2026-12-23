@@ -28,7 +28,6 @@ namespace qtype_multistage\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class graph {
-
     /** @var int Most stages one question may have. */
     public const MAXSTAGES = 50;
 
@@ -351,7 +350,7 @@ final class graph {
      */
     public function max_remaining_weight(string $key): float {
         $memo = [];
-        $best = function(string $k, int $depth) use (&$best, &$memo): float {
+        $best = function (string $k, int $depth) use (&$best, &$memo): float {
             if (isset($memo[$k])) {
                 return $memo[$k];
             }
@@ -376,7 +375,7 @@ final class graph {
      */
     public function max_remaining_steps(string $key): int {
         $memo = [];
-        $best = function(string $k, int $depth) use (&$best, &$memo): int {
+        $best = function (string $k, int $depth) use (&$best, &$memo): int {
             if (isset($memo[$k])) {
                 return $memo[$k];
             }
@@ -482,8 +481,10 @@ final class graph {
                 if ($t->to === $key) {
                     $errors[] = [$key, 'errselfloop', ''];
                 }
-                if (($t->type === 'fraction_gte' || $t->type === 'fraction_lt') &&
-                        (!is_numeric($t->value) || $t->value < 0 || $t->value > 1)) {
+                if (
+                    ($t->type === 'fraction_gte' || $t->type === 'fraction_lt') &&
+                        (!is_numeric($t->value) || $t->value < 0 || $t->value > 1)
+                ) {
                     $errors[] = [$key, 'errfractionvalue', $t->value];
                 }
                 if ($t->type === 'response_regex' && !self::valid_regex($t->value)) {
@@ -540,7 +541,7 @@ final class graph {
         $errors = [];
         $colour = [];
         $cycle = null;
-        $visit = function(string $key) use (&$visit, &$colour, &$cycle) {
+        $visit = function (string $key) use (&$visit, &$colour, &$cycle) {
             $colour[$key] = 1;
             foreach ($this->stages[$key]->transitions as $t) {
                 if ($t->to === null || $cycle) {

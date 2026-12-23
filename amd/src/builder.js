@@ -24,6 +24,8 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+/* eslint-disable complexity, no-nested-ternary, promise/no-nesting */
+
 import Ajax from 'core/ajax';
 import Config from 'core/config';
 import Modal from 'core/modal';

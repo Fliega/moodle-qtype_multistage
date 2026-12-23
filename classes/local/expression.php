@@ -28,7 +28,6 @@ namespace qtype_multistage\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class expression {
-
     /** @var array<string,int> Function name => number of arguments (-1 any, at least one). */
     public const FUNCTIONS = [
         'abs' => 1, 'ceil' => 1, 'floor' => 1, 'sqrt' => 1, 'ln' => 1, 'log10' => 1,
@@ -103,7 +102,7 @@ final class expression {
      */
     public function variables(): array {
         $names = [];
-        $walk = function(array $node) use (&$walk, &$names) {
+        $walk = function (array $node) use (&$walk, &$names) {
             if ($node[0] === 'var') {
                 $names[$node[1]] = true;
             }
@@ -387,8 +386,10 @@ final class expression {
                 : \core_text::strtolower(trim((string)$a)) === \core_text::strtolower(trim((string)$b));
             return $op === '==' ? $same : !$same;
         }
-        if ($op === '+' && is_string($a) && !is_numeric($a) && $a !== '' ||
-                $op === '+' && is_string($b) && !is_numeric($b) && $b !== '') {
+        if (
+            $op === '+' && is_string($a) && !is_numeric($a) && $a !== '' ||
+                $op === '+' && is_string($b) && !is_numeric($b) && $b !== ''
+        ) {
             return $a . $b;
         }
         $x = self::to_number($a);
@@ -443,8 +444,10 @@ final class expression {
         $values = array_map(fn($arg) => $this->run($arg, $vars), $args);
         switch ($name) {
             case 'contains':
-                return \core_text::strpos(\core_text::strtolower((string)$values[0]),
-                    \core_text::strtolower((string)$values[1])) !== false;
+                return \core_text::strpos(
+                    \core_text::strtolower((string)$values[0]),
+                    \core_text::strtolower((string)$values[1])
+                ) !== false;
             case 'lower':
                 return \core_text::strtolower((string)$values[0]);
             case 'len':

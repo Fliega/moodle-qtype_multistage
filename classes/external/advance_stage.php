@@ -39,7 +39,6 @@ require_once($CFG->libdir . '/questionlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class advance_stage extends external_api {
-
     /** @var string[] Accepted actions. */
     public const ACTIONS = ['sync', 'draft', 'commit', 'reopen'];
 
@@ -68,11 +67,21 @@ class advance_stage extends external_api {
      * @param string $formdata form fields
      * @return array
      */
-    public static function execute(int $qubaid, int $slot, string $action, string $stagekey = '',
-            string $formdata = ''): array {
+    public static function execute(
+        int $qubaid,
+        int $slot,
+        string $action,
+        string $stagekey = '',
+        string $formdata = ''
+    ): array {
         global $DB;
-        $params = self::validate_parameters(self::execute_parameters(), compact('qubaid', 'slot', 'action', 'stagekey',
-            'formdata'));
+        $params = self::validate_parameters(self::execute_parameters(), compact(
+            'qubaid',
+            'slot',
+            'action',
+            'stagekey',
+            'formdata'
+        ));
         if (!in_array($params['action'], self::ACTIONS, true)) {
             throw new \invalid_parameter_exception('Unknown action');
         }

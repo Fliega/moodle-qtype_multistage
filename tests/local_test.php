@@ -37,7 +37,6 @@ use qtype_multistage\local\state;
  * @covers     \qtype_multistage\local\state
  */
 final class local_test extends \basic_testcase {
-
     /**
      * Expressions and their values.
      *
@@ -156,8 +155,10 @@ final class local_test extends \basic_testcase {
             ['key' => 'b', 'title' => 'C', 'childquestionid' => 1, 'weight' => 0],
         ]]));
         $codes = array_column($graph->validate(), 1);
-        foreach (['errtitleempty', 'errduplicatevar', 'errvarnameempty', 'errruleunreachable', 'errconditionempty',
-                'errkeyempty', 'errnoweight', 'errexprempty'] as $code) {
+        foreach (
+            ['errtitleempty', 'errduplicatevar', 'errvarnameempty', 'errruleunreachable', 'errconditionempty',
+                'errkeyempty', 'errnoweight', 'errexprempty'] as $code
+        ) {
             $this->assertContains($code, $codes);
         }
         $nostart = graph::from_json(json_encode(['stages' => [['key' => 'a', 'title' => 'A', 'childquestionid' => 1]]]));

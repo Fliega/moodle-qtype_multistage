@@ -39,7 +39,6 @@ use qtype_multistage\local\graph;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_multistage extends question_type {
-
     /** @var string[] Option fields stored in qtype_multistage_options. */
     public const OPTIONFIELDS = ['navmode', 'backtrackpenalty', 'feedbackmode', 'grademethod', 'pathmultiplier',
         'retrypenalty', 'ecfmode', 'showtimeline'];
@@ -77,8 +76,14 @@ class qtype_multistage extends question_type {
         }
         if ($stages) {
             [$in, $params] = $DB->get_in_or_equal(array_keys($stages));
-            foreach ($DB->get_records_select('qtype_multistage_transitions', "fromstageid $in", $params,
-                    'sortorder, id') as $t) {
+            foreach (
+                $DB->get_records_select(
+                    'qtype_multistage_transitions',
+                    "fromstageid $in",
+                    $params,
+                    'sortorder, id'
+                ) as $t
+            ) {
                 $stages[$t->fromstageid]->transitions[] = $t;
             }
         }
@@ -264,9 +269,12 @@ class qtype_multistage extends question_type {
                          WHERE qc.contextid = ? AND qbe.idnumber = ?", [$contextid, $ref->idnumber]);
             }
             if (!$stage->childquestionid) {
-                // qformat_default::error() is protected: show the reason ourselves, then decline the question.
-                echo $OUTPUT->notification(get_string('importchildmissing', 'qtype_multistage',
-                    ['stage' => s($stage->title), 'name' => s($ref->name ?? '')]) . ' (' . s($question->name) . ')', 'error');
+                // The method qformat_default::error() is protected: show the reason ourselves, then decline the question.
+                echo $OUTPUT->notification(get_string(
+                    'importchildmissing',
+                    'qtype_multistage',
+                    ['stage' => s($stage->title), 'name' => s($ref->name ?? '')]
+                ) . ' (' . s($question->name) . ')', 'error');
                 return false;
             }
         }

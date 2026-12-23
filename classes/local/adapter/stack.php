@@ -30,7 +30,6 @@ use qtype_multistage\local\expression;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class stack extends generic {
-
     #[\Override]
     public function qtypes(): array {
         return ['stack'];

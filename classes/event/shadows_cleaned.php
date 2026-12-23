@@ -25,7 +25,6 @@ namespace qtype_multistage\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class shadows_cleaned extends \core\event\base {
-
     #[\Override]
     protected function init() {
         $this->data['crud'] = 'd';

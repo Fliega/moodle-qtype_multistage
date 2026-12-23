@@ -33,7 +33,6 @@ use qtype_multistage\privacy\provider;
  * @covers     \qtype_multistage\privacy\provider
  */
 final class privacy_provider_test extends provider_testcase {
-
     /**
      * A student answers stage 1 of a preview-like usage.
      *
@@ -94,5 +93,62 @@ final class privacy_provider_test extends provider_testcase {
         [$user, $shadowid, $context] = $this->data();
         provider::delete_data_for_user(new approved_contextlist($user, 'qtype_multistage', [$context->id]));
         $this->assertFalse($DB->record_exists('question_usages', ['id' => $shadowid]));
+    }
+
+    /**
+     * The export of an attempt has the marks of the stages only if the quiz shows them to the student.
+     *
+     * @dataProvider export_marks_provider
+     * @param array $settings quiz settings
+     * @param string $feedbackmode feedback mode of the question
+     * @param bool $finish whether the attempt has ended
+     * @param bool $expected whether the export has a mark
+     */
+    public function test_export_follows_the_review_options(
+        array $settings,
+        string $feedbackmode,
+        bool $finish,
+        bool $expected
+    ): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
+        require_once(__DIR__ . '/helper.php');
+        $this->resetAfterTest();
+        engine::reset_cache();
+        [$qubaid, $slot, $user, , $context] =
+            \qtype_multistage_test_helper::start_quiz_attempt($settings, 'student', ['feedbackmode' => $feedbackmode]);
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        $engine = engine::for_attempt($quba->get_question_attempt($slot));
+        $shadow = $engine->ensure();
+        $engine->commit([$shadow->get_field_prefix((int)$engine->state->active->slot) . 'answer' => '40']);
+        if ($finish) {
+            $attemptobj = \mod_quiz\quiz_attempt::create_from_usage_id($qubaid);
+            $attemptobj->process_submit(time(), false);
+            $attemptobj->process_grade_submission(time());
+        }
+        engine::reset_cache();
+
+        provider::export_user_data(new approved_contextlist($user, 'qtype_multistage', [$context->id]));
+        $path = [get_string('pluginname', 'qtype_multistage'),
+            get_string('privacy:stageanswers', 'qtype_multistage', $shadow->get_id()),
+            get_string('questions', 'core_question'), 1];
+        $data = \core_privacy\local\request\writer::with_context($context)->get_data($path);
+        $this->assertSame('40', $data->answer);
+        $this->assertSame($expected, property_exists($data, 'mark'));
+    }
+
+    /**
+     * Cases for the export.
+     *
+     * @return array
+     */
+    public static function export_marks_provider(): array {
+        $hidden = ['marksduring' => 0, 'marksimmediately' => 0, 'marksopen' => 0, 'marksclosed' => 0];
+        return [
+            'review shows marks' => [[], 'immediate', true, true],
+            'review hides marks' => [$hidden, 'immediate', true, false],
+            'locked stage with immediate feedback' => [$hidden, 'immediate', false, true],
+            'locked stage with silent progression' => [[], 'silent', false, false],
+        ];
     }
 }
