@@ -25,7 +25,6 @@ namespace qtype_multistage\local\adapter;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class shortanswer extends generic {
-
     #[\Override]
     public function qtypes(): array {
         return ['shortanswer'];

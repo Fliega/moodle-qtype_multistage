@@ -19,7 +19,8 @@ namespace qtype_multistage\local;
 /**
  * Where a student is in a multistage question: locked stages, the active stage and the variables.
  *
- * Stored as JSON in the question attempt step variable _state. Only server code writes it;
+ * Stored as JSON in the question attempt step variables _state (first step) and state (later steps, because a
+ * regrade leaves out later variables whose name starts with an underscore). Only server code writes it;
  * it is not part of the expected data, so a browser cannot submit it.
  *
  * @package    qtype_multistage
@@ -28,9 +29,11 @@ namespace qtype_multistage\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class state {
-
     /** @var string Name of the step variable. */
-    public const VAR = '_state';
+    public const VAR = 'state';
+
+    /** @var string Step variable of the first step. Moodle allows only names with an underscore there. */
+    public const START_VAR = '_state';
 
     /** @var int Format version. */
     public const VERSION = 1;
@@ -52,6 +55,16 @@ final class state {
 
     /** @var int Revision, raised on every change. */
     public int $rev = 0;
+
+    /**
+     * State in the question data of a step.
+     *
+     * @param array $response variables of the step
+     * @return string|null JSON, null when the step has no state
+     */
+    public static function find(array $response): ?string {
+        return $response[self::VAR] ?? $response[self::START_VAR] ?? null;
+    }
 
     /**
      * Read from JSON.

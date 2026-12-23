@@ -25,15 +25,64 @@ namespace qtype_multistage\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class piping {
-
     /** @var string Pattern of a placeholder. */
     public const PATTERN = '~\{\{\s*(=)?\s*(.*?)\s*\}\}~s';
+
+    /** @var string Pattern of the HTML before a value that starts an address, as in <a href=". */
+    private const ADDRESS = '~<[^<>]*[\s:"\'](?:href|src|action|formaction|data)\s*=\s*["\']?\s*$~i';
+
+    /** @var string[] Characters with a meaning for question types and Markdown, and the entities shown instead. */
+    private const INERT = ['{' => '&#123;', '}' => '&#125;', '[' => '&#91;', ']' => '&#93;', '@' => '&#64;'];
 
     /** @var string Pattern of a variable name a teacher may define. */
     public const NAMEPATTERN = '~^[a-z][a-z0-9_]{0,39}$~';
 
     /**
-     * Replace placeholders.
+     * Replace placeholders in a text of any format.
+     *
+     * The text of the author becomes HTML first. Otherwise Markdown in an answer of a student would become
+     * part of the text, for example as a link.
+     *
+     * @param string $text the text
+     * @param int $format format of the text
+     * @param array $vars variables
+     * @return array [text, format]; unchanged when there is nothing to replace
+     */
+    public static function apply_formatted(string $text, int $format, array $vars): array {
+        if (strpos($text, '{{') === false) {
+            return [$text, $format];
+        }
+        return [self::apply(self::to_html($text, $format), $vars), (int)FORMAT_HTML];
+    }
+
+    /**
+     * Convert a text to HTML and keep everything in braces as it is.
+     *
+     * @param string $text the text
+     * @param int $format format of the text
+     * @return string
+     */
+    private static function to_html(string $text, int $format): string {
+        if ($format === (int)FORMAT_HTML) {
+            return $text;
+        }
+        // Expressions can contain characters that Markdown would take for formatting, such as * and _.
+        $kept = [];
+        $mark = 'qms' . random_string(10);
+        $text = preg_replace_callback('~\{\{.*?\}\}|\{(?![#.:])[^{}]*\}~s', function (array $m) use (&$kept, $mark) {
+            $kept[] = s($m[0]);
+            return $mark . 'n' . (count($kept) - 1) . 'e';
+        }, $text);
+        $html = format_text($text, $format, ['noclean' => true, 'para' => false, 'filter' => false,
+            'context' => \context_system::instance()]);
+        return preg_replace_callback('~' . $mark . 'n(\d+)e~', fn(array $m) => $kept[(int)$m[1]], $html);
+    }
+
+    /**
+     * Replace placeholders in HTML or, without escaping, in plain text.
+     *
+     * Values can be typed by students. In HTML they are shown exactly as typed: nothing in them is taken for
+     * HTML or for a placeholder of the question type, and they cannot turn an address into a script.
      *
      * @param string $text the text
      * @param array $vars variables
@@ -44,10 +93,11 @@ final class piping {
         if (strpos($text, '{{') === false) {
             return $text;
         }
-        return preg_replace_callback(self::PATTERN, function(array $m) use ($vars, $html) {
-            $source = $html ? html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8') : $m[2];
+        return preg_replace_callback(self::PATTERN, function (array $match) use ($vars, $html, $text) {
+            [, $calculated, $source] = array_column($match, 0);
+            $source = $html ? html_entity_decode(strip_tags($source), ENT_QUOTES | ENT_HTML5, 'UTF-8') : $source;
             try {
-                $value = $m[1] === '=' ? expression::evaluate($source, $vars) : ($vars[trim($source)] ?? null);
+                $value = $calculated === '=' ? expression::evaluate($source, $vars) : ($vars[trim($source)] ?? null);
             } catch (expression_error $e) {
                 $value = null;
             }
@@ -56,8 +106,29 @@ final class piping {
                 $value = '…';
             }
             $value = self::format($value);
-            return $html ? s($value) : $value;
-        }, $text);
+            if (!$html) {
+                return $value;
+            }
+            if (
+                preg_match(self::ADDRESS, substr($text, 0, $match[0][1])) && preg_match('~^[^/?#]*:~', $value) &&
+                    !preg_match('~^https?://~i', $value)
+            ) {
+                // Only web addresses may bring their own scheme.
+                $value = '…';
+            }
+            return self::inert(htmlspecialchars($value, ENT_QUOTES | ENT_HTML401 | ENT_SUBSTITUTE));
+        }, $text, -1, $count, PREG_OFFSET_CAPTURE);
+    }
+
+    /**
+     * Write characters as entities that question types or Markdown would take for syntax.
+     *
+     * @param string $html escaped text
+     * @return string
+     */
+    private static function inert(string $html): string {
+        // The # of entities stays.
+        return preg_replace('~(?<!&)#~', '&#35;', strtr($html, self::INERT));
     }
 
     /**

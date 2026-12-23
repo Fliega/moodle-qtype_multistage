@@ -30,6 +30,7 @@
  * @return bool
  */
 function xmldb_qtype_multistage_upgrade($oldversion): bool {
+    global $DB;
     require_once(__DIR__ . '/upgradelib.php');
 
     if ($oldversion < 2026121201) {
@@ -38,6 +39,22 @@ function xmldb_qtype_multistage_upgrade($oldversion): bool {
             mtrace('qtype_multistage: ' . $message);
         }
         upgrade_plugin_savepoint(true, 2026121201, 'qtype', 'multistage');
+    }
+
+    if ($oldversion < 2026122301) {
+        // A regrade keeps only variables without an underscore, except in the first step.
+        $DB->execute(
+            "UPDATE {question_attempt_step_data}
+                SET name = :newname
+              WHERE name = :oldname
+                    AND attemptstepid IN (SELECT s.id
+                                            FROM {question_attempt_steps} s
+                                            JOIN {question_attempts} qa ON qa.id = s.questionattemptid
+                                            JOIN {question} q ON q.id = qa.questionid
+                                           WHERE s.sequencenumber > 0 AND q.qtype = :qtype)",
+            ['newname' => 'state', 'oldname' => '_state', 'qtype' => 'multistage']
+        );
+        upgrade_plugin_savepoint(true, 2026122301, 'qtype', 'multistage');
     }
 
     return true;

@@ -38,7 +38,6 @@ require_once($CFG->libdir . '/questionlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class search_questions extends external_api {
-
     /** @var int Most results returned. */
     public const LIMIT = 50;
 

@@ -36,7 +36,6 @@ require_once(__DIR__ . '/../../../../../lib/behat/behat_base.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class behat_qtype_multistage extends behat_base {
-
     /**
      * Create the branching sample question, with its stage questions, in a quiz's question bank and add it to the quiz.
      *
@@ -53,5 +52,6 @@ class behat_qtype_multistage extends behat_base {
         $category = question_get_default_category(context_module::instance($cm->id)->id, true);
         [$question] = qtype_multistage_test_helper::create_branching($category);
         quiz_add_quiz_question($question->id, $quiz, 0, 10);
+        \mod_quiz\quiz_settings::create((int)$quiz->id)->get_grade_calculator()->recompute_quiz_sumgrades();
     }
 }

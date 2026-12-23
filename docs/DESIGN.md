@@ -17,7 +17,8 @@ earlier answer is kept for editing.
 
 ## State
 
-The parent stores its state as JSON in the step variable `_state`:
+The parent stores its state as JSON in the step variable `state` (`_state` in the first step, where Moodle asks for the underscore; a regrade
+leaves out such names in later steps):
 
 | Field | Meaning |
 |---|---|
@@ -28,9 +29,9 @@ The parent stores its state as JSON in the step variable `_state`:
 | `backtracks` | Reopened stages |
 | `rev` | Raised on every change |
 
-`get_expected_data()` is empty, so a form post can never contain `_state`. `is_same_response()` treats a
-response without `_state` as unchanged, so quiz page saves and autosaves add no steps. The web service writes
-new states with `process_action($slot, ['_state' => ...])`; deferred feedback keeps them as steps, and
+`get_expected_data()` is empty, so a form post can never contain `state`. `is_same_response()` treats a
+response without a state as unchanged, so quiz page saves and autosaves add no steps. The web service writes
+new states with `process_action($slot, ['state' => ...])`; deferred feedback keeps them as steps, and
 `process_finish()` grades the last one. Regrading replays the steps and therefore the same path.
 
 The parent always uses deferred feedback (deferred CBM when the quiz asks for it): stage feedback is

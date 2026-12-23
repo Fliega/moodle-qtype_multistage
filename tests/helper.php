@@ -23,8 +23,6 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Builds multistage questions for tests.
  *
@@ -37,7 +35,6 @@ defined('MOODLE_INTERNAL') || die();
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_multistage_test_helper extends question_test_helper {
-
     #[\Override]
     public function get_test_questions() {
         return ['branching'];
@@ -108,8 +105,46 @@ class qtype_multistage_test_helper extends question_test_helper {
             ['key' => 's2b', 'title' => 'Crash recovery', 'childquestionid' => $children['s2b'], 'weight' => 2,
                 'transitions' => []],
         ]];
-        $question = $generator->create_question('multistage', 'branching',
-            ['category' => $category->id, 'definition' => json_encode($definition)] + $overrides);
+        $question = $generator->create_question(
+            'multistage',
+            'branching',
+            ['category' => $category->id, 'definition' => json_encode($definition)] + $overrides
+        );
         return [$question, $children];
+    }
+
+    /**
+     * Quiz with a branching question and a started attempt of a new user, who is logged in afterwards.
+     *
+     * @param array $settings quiz settings
+     * @param string $role role of the user; the attempt of a teacher is a preview
+     * @param array $overrides form data of the question
+     * @return array [quba id, slot, user, course, quiz context, question category]
+     */
+    public static function start_quiz_attempt(array $settings = [], string $role = 'student', array $overrides = []): array {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/quiz/locallib.php');
+        $generator = \testing_util::get_data_generator();
+        $course = $generator->create_course();
+        $user = $generator->create_and_enrol($course, $role);
+        $quiz = $generator->create_module(
+            'quiz',
+            $settings + ['course' => $course->id, 'preferredbehaviour' => 'deferredfeedback']
+        );
+        $context = \context_module::instance($quiz->cmid);
+        $category = question_get_default_category($context->id, true);
+        [$question] = self::create_branching($category, $overrides);
+        quiz_add_quiz_question($question->id, $quiz, 0, 10);
+        \mod_quiz\quiz_settings::create($quiz->id)->get_grade_calculator()->recompute_quiz_sumgrades();
+
+        \advanced_testcase::setUser($user);
+        $quizobj = \mod_quiz\quiz_settings::create($quiz->id, $user->id);
+        $quba = \question_engine::make_questions_usage_by_activity('mod_quiz', $quizobj->get_context());
+        $quba->set_preferred_behaviour($quizobj->get_quiz()->preferredbehaviour);
+        $now = time();
+        $attempt = quiz_create_attempt($quizobj, 1, false, $now, $quizobj->is_preview_user(), $user->id);
+        quiz_start_new_attempt($quizobj, $quba, $attempt, 1, $now);
+        quiz_attempt_save_started($quizobj, $quba, $attempt);
+        return [(int)$quba->get_id(), 1, $user, $course, $context, $category];
     }
 }

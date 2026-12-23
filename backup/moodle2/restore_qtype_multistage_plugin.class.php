@@ -35,8 +35,11 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class restore_qtype_multistage_plugin extends restore_qtype_plugin {
-
-    #[\Override]
+    /**
+     * Paths of the question type inside the question. The parent class finds this method by its name.
+     *
+     * @return restore_path_element[]
+     */
     protected function define_question_plugin_structure() {
         return [
             new restore_path_element('multistage', $this->get_pathfor('/multistage')),
@@ -114,24 +117,62 @@ class restore_qtype_multistage_plugin extends restore_qtype_plugin {
                   JOIN {backup_ids_temp} bi ON bi.newitemid = st.questionid
                  WHERE bi.backupid = ? AND bi.itemname = 'question_created'", [$this->get_restoreid()]);
         foreach ($stages as $stage) {
-            $newchild = $this->get_mappingid('question', $stage->childquestionid);
-            if (!$newchild && !$DB->record_exists('question', ['id' => $stage->childquestionid])) {
+            $child = $this->stage_question((int)$stage->childquestionid);
+            if (!$child) {
                 $this->task->log('Multistage question ' . $stage->questionid . ': the question of stage ' .
-                    $stage->stagekey . ' is not in the backup.', backup::LOG_WARNING);
-                continue;
+                    $stage->stagekey . ' is not in the backup or cannot be used. Choose another one.', backup::LOG_WARNING);
             }
-            if ($newchild) {
-                $DB->set_field('qtype_multistage_stages', 'childquestionid', $newchild, ['id' => $stage->id]);
+            if ($child !== (int)$stage->childquestionid) {
+                $DB->set_field('qtype_multistage_stages', 'childquestionid', $child, ['id' => $stage->id]);
             }
             $transitions = $DB->get_records('qtype_multistage_transitions', ['fromstageid' => $stage->id]);
             foreach ($transitions as $t) {
                 if ($t->tostageid) {
-                    $DB->set_field('qtype_multistage_transitions', 'tostageid',
-                        $this->get_mappingid('qtype_multistage_stage', $t->tostageid) ?: null, ['id' => $t->id]);
+                    $DB->set_field(
+                        'qtype_multistage_transitions',
+                        'tostageid',
+                        $this->get_mappingid('qtype_multistage_stage', $t->tostageid) ?: null,
+                        ['id' => $t->id]
+                    );
                 }
             }
         }
         $stages->close();
+    }
+
+    /**
+     * The question a restored stage uses.
+     *
+     * A question outside the backup is only kept on the same site, and only if the restoring user could also
+     * choose it in the form. On another site the same id belongs to an unrelated question.
+     *
+     * @param int $oldid question id in the backup
+     * @return int question id, or 0 when the stage has to stay without a question
+     */
+    private function stage_question(int $oldid): int {
+        global $DB;
+        $newid = (int)$this->get_mappingid('question', $oldid);
+        if (!$newid && !$this->task->is_samesite()) {
+            return 0;
+        }
+        $question = $DB->get_record_sql("
+                SELECT q.id, q.qtype, q.createdby, qc.contextid
+                  FROM {question} q
+                  JOIN {question_versions} qv ON qv.questionid = q.id
+                  JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
+                  JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
+                 WHERE q.id = ?", [$newid ?: $oldid]);
+        if (!$question || in_array($question->qtype, \qtype_multistage\local\children::EXCLUDED, true)) {
+            return 0;
+        }
+        if ($newid) {
+            return $newid;
+        }
+        $context = context::instance_by_id($question->contextid, IGNORE_MISSING);
+        $userid = (int)$this->task->get_userid();
+        $allowed = $context && (has_capability('moodle/question:useall', $context, $userid) ||
+            ((int)$question->createdby === $userid && has_capability('moodle/question:usemine', $context, $userid)));
+        return $allowed ? $oldid : 0;
     }
 
     /**
@@ -143,13 +184,17 @@ class restore_qtype_multistage_plugin extends restore_qtype_plugin {
      * @return array
      */
     public function recode_response($questionid, $sequencenumber, array $response) {
-        if (isset($response[\qtype_multistage\local\state::VAR])) {
-            $state = \qtype_multistage\local\state::decode($response[\qtype_multistage\local\state::VAR]);
+        $json = \qtype_multistage\local\state::find($response);
+        if ($json !== null) {
+            $state = \qtype_multistage\local\state::decode($json);
             $state->shadow = 0;
             foreach ($state->history as $entry) {
                 $entry->shadow = 0;
             }
-            $response[\qtype_multistage\local\state::VAR] = $state->encode();
+            // Backups of version 1.0.9 and earlier use the name of the first step in all steps.
+            $first = \qtype_multistage\local\state::START_VAR;
+            unset($response[$first]);
+            $response[(int)$sequencenumber === 0 ? $first : \qtype_multistage\local\state::VAR] = $state->encode();
         }
         return $response;
     }

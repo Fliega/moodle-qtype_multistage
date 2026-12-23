@@ -32,7 +32,6 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_multistage_generator extends component_generator_base {
-
     /**
      * Create a branching multistage question with its stage questions.
      *

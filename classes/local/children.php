@@ -36,7 +36,6 @@ require_once($CFG->libdir . '/questionlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class children {
-
     /** @var string idnumber of the category for questions made in the builder. */
     public const IDNUMBER = 'qtype_multistage_children';
 
@@ -74,6 +73,15 @@ final class children {
     }
 
     /**
+     * Address the question editor returns to. It carries the session key, because the page can hide a question.
+     *
+     * @return string local address
+     */
+    public static function return_url(): string {
+        return '/question/type/multistage/childsaved.php?sesskey=' . sesskey();
+    }
+
+    /**
      * Is the question in a builder category?
      *
      * @param int $questionid question id
@@ -97,8 +105,12 @@ final class children {
     public static function hide_if_own(int $questionid): void {
         global $DB;
         if (self::is_own($questionid)) {
-            $DB->set_field('question_versions', 'status', question_version_status::QUESTION_STATUS_HIDDEN,
-                ['questionid' => $questionid]);
+            $DB->set_field(
+                'question_versions',
+                'status',
+                question_version_status::QUESTION_STATUS_HIDDEN,
+                ['questionid' => $questionid]
+            );
             \question_bank::notify_question_edited($questionid);
         }
     }
@@ -160,7 +172,8 @@ final class children {
         }
         if (in_array($question->qtype, self::EXCLUDED, true)) {
             return get_string('errchildtype', 'qtype_multistage', $a + ['qtypename' => \question_bank::get_qtype_name(
-                $question->qtype)]);
+                $question->qtype
+            )]);
         }
         if (!question_has_capability_on($questionid, 'use')) {
             return get_string('errchildaccess', 'qtype_multistage', $a);

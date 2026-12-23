@@ -37,7 +37,6 @@ require_once($CFG->libdir . '/questionlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class access {
-
     /**
      * Constructor.
      *
@@ -75,6 +74,9 @@ final class access {
             if (!$attemptobj->is_own_attempt()) {
                 throw new \moodle_exception('notyourattempt', 'quiz');
             }
+            if (!$attemptobj->is_preview_user()) {
+                $attemptobj->require_capability('mod/quiz:attempt');
+            }
             if ($attemptobj->get_state() !== \mod_quiz\quiz_attempt::IN_PROGRESS) {
                 throw new \moodle_exception('attemptalreadyclosed', 'quiz');
             }
@@ -83,8 +85,19 @@ final class access {
                 throw new \moodle_exception('errtimeup', 'qtype_multistage');
             }
             $quba = question_engine::load_questions_usage_by_activity($qubaid);
-            $access = new self($quba, $attemptobj->get_quizobj()->get_context(),
-                $attemptobj->get_display_options(false), $attemptobj->get_attempt());
+            // With sequential navigation, earlier pages are closed, as they are for the answers in the form.
+            if (
+                in_array($slot, $quba->get_slots()) &&
+                    !$attemptobj->check_page_access((int)$attemptobj->get_question_page($slot))
+            ) {
+                throw new \moodle_exception('submissionoutofsequencefriendlymessage', 'question');
+            }
+            $access = new self(
+                $quba,
+                $attemptobj->get_quizobj()->get_context(),
+                $attemptobj->get_display_options(false),
+                $attemptobj->get_attempt()
+            );
         } else if ($component === 'core_question_preview') {
             $quba = question_engine::load_questions_usage_by_activity($qubaid);
             $context = $quba->get_owning_context();
@@ -113,18 +126,15 @@ final class access {
      * Can the current user see the stage files of a shadow usage?
      *
      * The owning multistage attempt decides: the student during the attempt, and anyone who may
-     * review it afterwards.
+     * review it afterwards. The checks are those of the quiz for files of its own questions.
      *
      * @param int $shadowid shadow usage id
-     * @return array [parent usage, parent slot, display options] or null when not allowed
+     * @param int $shadowslot slot of the stage in the shadow usage
+     * @return array [shadow usage, display options of the stage] or null when not allowed
      */
-    public static function for_files(int $shadowid): ?array {
+    public static function for_files(int $shadowid, int $shadowslot): ?array {
         global $CFG, $DB, $USER;
-        $owner = $DB->get_record_sql("SELECT qa.questionusageid, qa.slot, qu.component
-                                        FROM {qtype_multistage_shadows} s
-                                        JOIN {question_attempts} qa ON qa.id = s.questionattemptid
-                                        JOIN {question_usages} qu ON qu.id = qa.questionusageid
-                                       WHERE s.questionusageid = ?", [$shadowid]);
+        $owner = self::owner($shadowid);
         if (!$owner) {
             return null;
         }
@@ -132,22 +142,83 @@ final class access {
             require_once($CFG->dirroot . '/mod/quiz/locallib.php');
             $attemptobj = \mod_quiz\quiz_attempt::create_from_usage_id((int)$owner->questionusageid);
             require_login($attemptobj->get_course(), false, $attemptobj->get_cm());
-            if ($attemptobj->is_own_attempt() && !$attemptobj->is_finished()) {
-                return [$owner->questionusageid, $owner->slot, $attemptobj->get_display_options(false)];
+            $own = $attemptobj->is_own_attempt();
+            if ($own && !$attemptobj->is_finished()) {
+                if (!$attemptobj->is_preview_user() && !$attemptobj->has_capability('mod/quiz:attempt')) {
+                    return null;
+                }
+                $options = $attemptobj->get_display_options(false);
+            } else {
+                $attemptobj->check_review_capability();
+                $options = $attemptobj->get_display_options(true);
+                if ($own ? !$options->attempt : !$attemptobj->is_review_allowed()) {
+                    return null;
+                }
             }
-            if ($attemptobj->is_own_attempt() || $attemptobj->has_capability('mod/quiz:viewreports')) {
-                return [$owner->questionusageid, $owner->slot, $attemptobj->get_display_options(true)];
-            }
-            return null;
-        }
-        if ($owner->component === 'core_question_preview') {
+        } else if ($owner->component === 'core_question_preview') {
             $context = $DB->get_field('question_usages', 'contextid', ['id' => $owner->questionusageid]);
             $context = \context::instance_by_id($context, IGNORE_MISSING);
-            if ($context && $context->contextlevel == CONTEXT_USER && (int)$context->instanceid === (int)$USER->id) {
-                $options = new question_display_options();
-                return [$owner->questionusageid, $owner->slot, $options];
+            if (!$context || $context->contextlevel != CONTEXT_USER || (int)$context->instanceid !== (int)$USER->id) {
+                return null;
             }
+            $options = new question_display_options();
+        } else {
+            return null;
         }
-        return null;
+        $shadow = question_engine::load_questions_usage_by_activity($shadowid);
+        if (!in_array($shadowslot, $shadow->get_slots())) {
+            return null;
+        }
+        $qa = question_engine::load_questions_usage_by_activity((int)$owner->questionusageid)
+            ->get_question_attempt((int)$owner->slot);
+        $locked = $shadow->get_question_state($shadowslot)->is_finished();
+        return [$shadow, self::stage_options($qa, $options, $locked)];
+    }
+
+    /**
+     * The multistage attempt a shadow usage belongs to.
+     *
+     * @param int $shadowid shadow usage id
+     * @return \stdClass|null record with questionusageid, slot and component of the parent usage
+     */
+    public static function owner(int $shadowid): ?\stdClass {
+        global $DB;
+        return $DB->get_record_sql("SELECT qa.questionusageid, qa.slot, qu.component
+                                      FROM {qtype_multistage_shadows} s
+                                      JOIN {question_attempts} qa ON qa.id = s.questionattemptid
+                                      JOIN {question_usages} qu ON qu.id = qa.questionusageid
+                                     WHERE s.questionusageid = ?", [$shadowid]) ?: null;
+    }
+
+    /**
+     * How to show a stage, given the options of the multistage question.
+     *
+     * After the attempt, the options of the activity count. During the attempt, the question decides: locked
+     * stages show their feedback with immediate feedback only.
+     *
+     * @param \question_attempt $qa parent attempt
+     * @param question_display_options $parent options of the parent question
+     * @param bool $locked whether the stage is locked
+     * @return question_display_options
+     */
+    public static function stage_options(
+        \question_attempt $qa,
+        question_display_options $parent,
+        bool $locked
+    ): question_display_options {
+        $options = clone $parent;
+        if (!$qa->get_state()->is_active()) {
+            return $options;
+        }
+        $shown = $locked && ($qa->get_question(false)->options->feedbackmode ?? '') === 'immediate';
+        $visible = $shown ? question_display_options::VISIBLE : question_display_options::HIDDEN;
+        $options->correctness = $visible;
+        $options->feedback = $visible;
+        $options->numpartscorrect = $visible;
+        $options->generalfeedback = $visible;
+        $options->marks = $shown ? question_display_options::MARK_AND_MAX : question_display_options::MAX_ONLY;
+        // The right answer is never shown during the attempt, so later stages cannot leak it.
+        $options->rightanswer = question_display_options::HIDDEN;
+        return $options;
     }
 }

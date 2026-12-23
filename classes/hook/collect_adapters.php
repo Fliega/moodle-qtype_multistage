@@ -29,7 +29,6 @@ use qtype_multistage\local\adapter\adapter;
 #[\core\attribute\label('Add adapters that put multistage variables into a question type.')]
 #[\core\attribute\tags('question')]
 final class collect_adapters {
-
     /**
      * Constructor.
      *

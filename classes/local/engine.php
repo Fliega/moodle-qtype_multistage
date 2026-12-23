@@ -40,7 +40,6 @@ require_once($CFG->libdir . '/questionlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class engine {
-
     /** @var string Component that owns shadow usages. */
     public const COMPONENT = 'qtype_multistage';
 
@@ -77,7 +76,7 @@ final class engine {
      * @return self
      */
     public static function for_attempt(question_attempt $qa): self {
-        $state = state::decode($qa->get_last_qt_var(state::VAR));
+        $state = state::decode($qa->get_last_qt_var(state::VAR) ?? $qa->get_last_qt_var(state::START_VAR));
         return new self($qa->get_question(false), $state, (int)$qa->get_database_id());
     }
 
@@ -168,8 +167,12 @@ final class engine {
         if ($this->state->active && $this->state->shadow === $id) {
             $this->prepare($quba, (int)$this->state->active->slot, $this->state->active->key, $this->state->active->vars);
             if (!empty($this->state->active->prevslot)) {
-                $this->prepare($quba, (int)$this->state->active->prevslot, $this->state->active->key,
-                    $this->state->active->vars);
+                $this->prepare(
+                    $quba,
+                    (int)$this->state->active->prevslot,
+                    $this->state->active->key,
+                    $this->state->active->vars
+                );
             }
         }
         return $quba;
@@ -230,8 +233,14 @@ final class engine {
      */
     private function adopt(): bool {
         global $DB;
-        $rows = $DB->get_records('qtype_multistage_shadows', ['questionattemptid' => $this->qaid], 'id DESC',
-            'id, questionusageid', 0, 1);
+        $rows = $DB->get_records(
+            'qtype_multistage_shadows',
+            ['questionattemptid' => $this->qaid],
+            'id DESC',
+            'id, questionusageid',
+            0,
+            1
+        );
         $row = reset($rows);
         if (!$row || !($quba = $this->load((int)$row->questionusageid))) {
             return false;
@@ -346,8 +355,12 @@ final class engine {
      * @param array $vars variables at the start of the stage
      * @param question_attempt|null $basedon earlier attempt whose answer is kept, when reopening
      */
-    private function start_stage(question_usage_by_activity $quba, string $key, array $vars,
-            ?question_attempt $basedon = null): void {
+    private function start_stage(
+        question_usage_by_activity $quba,
+        string $key,
+        array $vars,
+        ?question_attempt $basedon = null
+    ): void {
         $stage = $this->question->graph->stage($key);
         if (!$stage) {
             throw new \coding_exception('Unknown stage ' . $key);
@@ -515,8 +528,10 @@ final class engine {
             $qa = $quba->get_question_attempt((int)$this->state->active->slot);
             $question = $qa->get_question();
             $response = $qa->get_last_qt_data();
-            if (!($question instanceof \question_automatically_gradable) || !$response ||
-                    !$question->is_gradable_response($response)) {
+            if (
+                !($question instanceof \question_automatically_gradable) || !$response ||
+                    !$question->is_gradable_response($response)
+            ) {
                 return null;
             }
             [$fraction] = $question->grade_response($response);

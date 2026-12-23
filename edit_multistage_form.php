@@ -38,7 +38,6 @@ use qtype_multistage\local\graph;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_multistage_edit_form extends question_edit_form {
-
     #[\Override]
     public function qtype() {
         return 'multistage';
@@ -56,8 +55,12 @@ class qtype_multistage_edit_form extends question_edit_form {
             'uniqid' => 'qms-builder-' . uniqid(),
             'config' => json_encode($this->builder_config(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
         ]));
-        $mform->addElement('textarea', 'definition', get_string('definitionjson', $qtype),
-            ['rows' => 12, 'class' => 'qms-definition font-monospace', 'data-qms-definition' => 1]);
+        $mform->addElement(
+            'textarea',
+            'definition',
+            get_string('definitionjson', $qtype),
+            ['rows' => 12, 'class' => 'qms-definition font-monospace', 'data-qms-definition' => 1]
+        );
         $mform->setType('definition', PARAM_RAW);
         $mform->addHelpButton('definition', 'definitionjson', $qtype);
 
@@ -79,8 +82,10 @@ class qtype_multistage_edit_form extends question_edit_form {
             'silent' => get_string('feedbackmode_silent', $qtype),
         ]);
         $mform->addHelpButton('feedbackmode', 'feedbackmode', $qtype);
-        $mform->setDefault('feedbackmode',
-            $this->get_default_value('feedbackmode', get_config($qtype, 'feedbackmode') ?: 'immediate'));
+        $mform->setDefault(
+            'feedbackmode',
+            $this->get_default_value('feedbackmode', get_config($qtype, 'feedbackmode') ?: 'immediate')
+        );
         $mform->addElement('select', 'retrypenalty', get_string('retrypenalty', $qtype), $this->penalties());
         $mform->addHelpButton('retrypenalty', 'retrypenalty', $qtype);
         $mform->setDefault('retrypenalty', '0.1');
@@ -96,8 +101,10 @@ class qtype_multistage_edit_form extends question_edit_form {
             'pathbonus' => get_string('grademethod_pathbonus', $qtype),
         ]);
         $mform->addHelpButton('grademethod', 'grademethod', $qtype);
-        $mform->setDefault('grademethod',
-            $this->get_default_value('grademethod', get_config($qtype, 'grademethod') ?: 'weighted'));
+        $mform->setDefault(
+            'grademethod',
+            $this->get_default_value('grademethod', get_config($qtype, 'grademethod') ?: 'weighted')
+        );
         $mform->addElement('text', 'pathmultiplier', get_string('pathmultiplier', $qtype), ['size' => 5]);
         $mform->setType('pathmultiplier', PARAM_FLOAT);
         $mform->setDefault('pathmultiplier', 1.1);
@@ -140,7 +147,7 @@ class qtype_multistage_edit_form extends question_edit_form {
             'cmid' => $cmid,
             'childcategory' => $category ? (int)$category->id : 0,
             'qtypes' => children::available_qtypes(),
-            'returnurl' => '/question/type/multistage/childsaved.php',
+            'returnurl' => children::return_url(),
             'ecfqtypes' => \qtype_multistage\local\adapters::ecf_qtypes(),
             'maxstages' => graph::MAXSTAGES,
         ];
@@ -169,7 +176,7 @@ class qtype_multistage_edit_form extends question_edit_form {
         $errors = parent::validation($fromform, $files);
         $graph = graph::from_json((string)($fromform['definition'] ?? ''));
         $messages = [];
-        $name = function(string $key) use ($graph): array {
+        $name = function (string $key) use ($graph): array {
             $stage = $graph->stages[$key] ?? null;
             $title = $stage && trim($stage->title) !== '' ? $stage->title : $key;
             return ['stage' => s($key !== '' ? $key : '?'), 'title' => s($title)];
@@ -187,8 +194,10 @@ class qtype_multistage_edit_form extends question_edit_form {
         if ($messages) {
             $errors['definition'] = html_writer::alist(array_unique($messages));
         }
-        if (($fromform['grademethod'] ?? '') === 'pathbonus' &&
-                (!is_numeric($fromform['pathmultiplier']) || $fromform['pathmultiplier'] < 1 || $fromform['pathmultiplier'] > 2)) {
+        if (
+            ($fromform['grademethod'] ?? '') === 'pathbonus' &&
+                (!is_numeric($fromform['pathmultiplier']) || $fromform['pathmultiplier'] < 1 || $fromform['pathmultiplier'] > 2)
+        ) {
             $errors['pathmultiplier'] = get_string('errpathmultiplier', 'qtype_multistage');
         }
         return $errors;

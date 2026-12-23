@@ -40,16 +40,24 @@
  * @param array $options send options
  * @return void
  */
-function qtype_multistage_question_pluginfile($course, $context, $component, $filearea, $qubaid, $slot, $args,
-        $forcedownload, array $options = []) {
+function qtype_multistage_question_pluginfile(
+    $course,
+    $context,
+    $component,
+    $filearea,
+    $qubaid,
+    $slot,
+    $args,
+    $forcedownload,
+    array $options = []
+) {
     global $CFG;
     require_once($CFG->libdir . '/questionlib.php');
-    $owner = \qtype_multistage\local\access::for_files((int)$qubaid);
-    if (!$owner) {
+    $access = \qtype_multistage\local\access::for_files((int)$qubaid, (int)$slot);
+    if (!$access) {
         send_file_not_found();
     }
-    [, , $displayoptions] = $owner;
-    $quba = question_engine::load_questions_usage_by_activity($qubaid);
+    [$quba, $displayoptions] = $access;
     $displayoptions->readonly = true;
     if (!$quba->check_file_access($slot, $displayoptions, $component, $filearea, $args, $forcedownload)) {
         send_file_not_found();

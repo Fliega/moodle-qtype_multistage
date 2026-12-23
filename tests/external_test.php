@@ -17,7 +17,13 @@
 namespace qtype_multistage;
 
 use core_external\external_api;
+use qtype_multistage\local\access;
 use qtype_multistage\local\engine;
+
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->dirroot . '/webservice/tests/helpers.php');
 
 /**
  * Web services, in a real quiz attempt.
@@ -30,40 +36,52 @@ use qtype_multistage\local\engine;
  * @covers     \qtype_multistage\external\search_questions
  * @covers     \qtype_multistage\external\create_child
  * @covers     \qtype_multistage\local\access
+ * @covers     \qtype_multistage\local\children
  */
 final class external_test extends \externallib_advanced_testcase {
-
     /**
      * Quiz with a multistage question and a started attempt of a student.
      *
+     * @param array $settings quiz settings
+     * @param string $role role of the user who attempts the quiz
+     * @param array $overrides form data of the question
      * @return array [quba id, slot, student, other student, quiz context, question category]
      */
-    private function attempt(): array {
+    private function attempt(array $settings = [], string $role = 'student', array $overrides = []): array {
         global $CFG;
         require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
-        require_once($CFG->dirroot . '/mod/quiz/locallib.php');
         require_once(__DIR__ . '/helper.php');
         $this->resetAfterTest();
         engine::reset_cache();
-        $generator = $this->getDataGenerator();
-        $course = $generator->create_course();
-        $student = $generator->create_and_enrol($course, 'student');
-        $other = $generator->create_and_enrol($course, 'student');
-        $quiz = $generator->create_module('quiz', ['course' => $course->id, 'preferredbehaviour' => 'deferredfeedback']);
-        $context = \context_module::instance($quiz->cmid);
-        $category = question_get_default_category($context->id, true);
-        [$question] = \qtype_multistage_test_helper::create_branching($category);
-        quiz_add_quiz_question($question->id, $quiz, 0, 10);
+        [$qubaid, $slot, $user, $course, $context, $category] =
+            \qtype_multistage_test_helper::start_quiz_attempt($settings, $role, $overrides);
+        $other = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        return [$qubaid, $slot, $user, $other, $context, $category];
+    }
 
-        $this->setUser($student);
-        $quizobj = \mod_quiz\quiz_settings::create($quiz->id, $student->id);
-        $quba = \question_engine::make_questions_usage_by_activity('mod_quiz', $quizobj->get_context());
-        $quba->set_preferred_behaviour($quizobj->get_quiz()->preferredbehaviour);
-        $now = time();
-        $attempt = quiz_create_attempt($quizobj, 1, false, $now, false, $student->id);
-        quiz_start_new_attempt($quizobj, $quba, $attempt, 1, $now);
-        quiz_attempt_save_started($quizobj, $quba, $attempt);
-        return [(int)$quba->get_id(), 1, $student, $other, $context, $category];
+    /**
+     * Call a web service as the page does, with the session key of the current user.
+     *
+     * @param string $name function
+     * @param array $args parameters
+     * @return array
+     */
+    private function call(string $name, array $args): array {
+        $_POST['sesskey'] = sesskey();
+        return external_api::call_external_function($name, $args);
+    }
+
+    /**
+     * Check the access to the files of a stage like a request of its own, with a page that is not set up yet.
+     *
+     * @param int $shadowid shadow usage id
+     * @param int $shadowslot slot of the stage
+     * @return array|null
+     */
+    private function files(int $shadowid, int $shadowslot): ?array {
+        global $PAGE;
+        $PAGE = new \moodle_page();
+        return access::for_files($shadowid, $shadowslot);
     }
 
     /**
@@ -76,8 +94,10 @@ final class external_test extends \externallib_advanced_testcase {
      */
     private function formdata(int $qubaid, int $slot, string $answer): string {
         // As the page does on load: create the stage usage and store it in the state.
-        external_api::call_external_function('qtype_multistage_advance_stage',
-            ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'sync']);
+        $this->call(
+            'qtype_multistage_advance_stage',
+            ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'sync']
+        );
         engine::reset_cache();
         $quba = \question_engine::load_questions_usage_by_activity($qubaid);
         $engine = engine::for_attempt($quba->get_question_attempt($slot));
@@ -91,7 +111,7 @@ final class external_test extends \externallib_advanced_testcase {
     public function test_commit_flow(): void {
         [$qubaid, $slot] = $this->attempt();
         $sink = $this->redirectEvents();
-        $result = external_api::call_external_function('qtype_multistage_advance_stage', [
+        $result = $this->call('qtype_multistage_advance_stage', [
             'qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit', 'formdata' => $this->formdata($qubaid, $slot, '45'),
         ]);
         $this->assertFalse($result['error'], json_encode($result));
@@ -102,7 +122,7 @@ final class external_test extends \externallib_advanced_testcase {
         $quba = \question_engine::load_questions_usage_by_activity($qubaid);
         $html = $quba->render_question($slot, new \question_display_options());
         $this->assertStringContainsString('$1800 left', $html);
-        $result = external_api::call_external_function('qtype_multistage_advance_stage', [
+        $result = $this->call('qtype_multistage_advance_stage', [
             'qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit', 'formdata' => $this->formdata($qubaid, $slot, '54000'),
         ]);
         $this->assertTrue($result['data']['terminal']);
@@ -124,18 +144,18 @@ final class external_test extends \externallib_advanced_testcase {
      */
     public function test_draft_and_access(): void {
         [$qubaid, $slot, , $other] = $this->attempt();
-        $result = external_api::call_external_function('qtype_multistage_advance_stage', [
+        $result = $this->call('qtype_multistage_advance_stage', [
             'qubaid' => $qubaid, 'slot' => $slot, 'action' => 'draft', 'formdata' => $this->formdata($qubaid, $slot, '45'),
         ]);
         $this->assertFalse($result['error'], json_encode($result));
         $this->assertSame('draft', $result['data']['outcome']);
         // Sync without the optional parameters.
-        $result = external_api::call_external_function('qtype_multistage_advance_stage', [
+        $result = $this->call('qtype_multistage_advance_stage', [
             'qubaid' => $qubaid, 'slot' => $slot, 'action' => 'sync',
         ]);
         $this->assertFalse($result['error'], json_encode($result));
         $this->setUser($other);
-        $result = external_api::call_external_function('qtype_multistage_advance_stage', [
+        $result = $this->call('qtype_multistage_advance_stage', [
             'qubaid' => $qubaid, 'slot' => $slot, 'action' => 'sync',
         ]);
         $this->assertTrue($result['error']);
@@ -147,12 +167,12 @@ final class external_test extends \externallib_advanced_testcase {
     public function test_search_and_create(): void {
         [, , , , $context, $category] = $this->attempt();
         $this->setAdminUser();
-        $result = external_api::call_external_function('qtype_multistage_search_questions', [
+        $result = $this->call('qtype_multistage_search_questions', [
             'contextid' => $context->id, 'query' => 'lag',
         ]);
         $this->assertFalse($result['error'], json_encode($result));
         $this->assertSame(['Replication lag'], array_column($result['data']['questions'], 'name'));
-        $result = external_api::call_external_function('qtype_multistage_create_child', [
+        $result = $this->call('qtype_multistage_create_child', [
             'contextid' => $context->id,
             'blueprint' => json_encode(['qtype' => 'numerical', 'name' => 'Bolus', 'text' => 'Rate?',
                 'answers' => [['answer' => '120', 'fraction' => 1, 'tolerance' => 5]]]),
@@ -162,7 +182,131 @@ final class external_test extends \externallib_advanced_testcase {
         $this->assertTrue(local\children::is_own($id));
         $this->assertSame('hidden', $GLOBALS['DB']->get_field('question_versions', 'status', ['questionid' => $id]));
         $this->setUser($this->getDataGenerator()->create_user());
-        $result = external_api::call_external_function('qtype_multistage_search_questions', ['contextid' => $context->id]);
+        $result = $this->call('qtype_multistage_search_questions', ['contextid' => $context->id]);
         $this->assertTrue($result['error']);
+    }
+
+    /**
+     * Error code of a request to store the state of the stages.
+     *
+     * @param int $qubaid parent usage
+     * @param int $slot parent slot
+     * @return string|null null when it was accepted
+     */
+    private function sync_error(int $qubaid, int $slot): ?string {
+        $result = $this->call(
+            'qtype_multistage_advance_stage',
+            ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'sync']
+        );
+        engine::reset_cache();
+        return $result['error'] ? $result['exception']->errorcode : null;
+    }
+
+    /**
+     * In a quiz with sequential navigation, stages on earlier pages are closed.
+     */
+    public function test_sequential_quiz(): void {
+        global $DB;
+        [$qubaid, $slot] = $this->attempt(['navmethod' => 'sequential']);
+        $this->assertNull($this->sync_error($qubaid, $slot));
+        $DB->set_field('quiz_attempts', 'currentpage', 1, ['uniqueid' => $qubaid]);
+        $this->assertSame('submissionoutofsequencefriendlymessage', $this->sync_error($qubaid, $slot));
+        $DB->set_field('quiz', 'navmethod', 'free', []);
+        $this->assertNull($this->sync_error($qubaid, $slot));
+    }
+
+    /**
+     * Students need the right to attempt the quiz; teachers can work on stages in a preview without it.
+     */
+    public function test_right_to_attempt(): void {
+        global $DB;
+        [$qubaid, $slot] = $this->attempt();
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        assign_capability('mod/quiz:attempt', CAP_PROHIBIT, $roleid, \context_system::instance()->id, true);
+        $this->assertSame('nopermissions', $this->sync_error($qubaid, $slot));
+
+        $this->setAdminUser();
+        [$qubaid, $slot] = $this->attempt([], 'editingteacher');
+        $this->assertFalse(has_capability('mod/quiz:attempt', \question_engine::load_questions_usage_by_activity($qubaid)
+            ->get_owning_context()));
+        $this->assertNull($this->sync_error($qubaid, $slot));
+    }
+
+    /**
+     * Shadow usage of an attempt.
+     *
+     * @param int $qubaid parent usage
+     * @param int $slot parent slot
+     * @return int
+     */
+    private function shadow(int $qubaid, int $slot): int {
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        return engine::for_attempt($quba->get_question_attempt($slot))->state->shadow;
+    }
+
+    /**
+     * Files of stages follow the same rules as files of other questions in the quiz.
+     */
+    public function test_access_to_files(): void {
+        global $DB;
+        $hidden = ['attemptimmediately' => 0, 'attemptopen' => 0, 'attemptclosed' => 0];
+        [$qubaid, $slot, $student, $other, $context] = $this->attempt($hidden);
+        $this->call(
+            'qtype_multistage_advance_stage',
+            ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit', 'formdata' => $this->formdata($qubaid, $slot, '45')]
+        );
+        engine::reset_cache();
+        $shadowid = $this->shadow($qubaid, $slot);
+
+        // With immediate feedback, the locked stage shows its feedback and the active one does not.
+        $this->assertSame(\question_display_options::VISIBLE, $this->files($shadowid, 1)[1]->feedback);
+        $this->assertSame(\question_display_options::HIDDEN, $this->files($shadowid, 2)[1]->feedback);
+        $this->assertNull($this->files($shadowid, 3));
+        $this->setUser($other);
+        $this->assertNull($this->files($shadowid, 1));
+
+        // Without the right to attempt the quiz, the student sees nothing of the open attempt.
+        $this->setUser($student);
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        assign_capability('mod/quiz:attempt', CAP_PROHIBIT, $roleid, $context->id, true);
+        $this->assertNull($this->files($shadowid, 1));
+        assign_capability('mod/quiz:attempt', CAP_ALLOW, $roleid, $context->id, true);
+        $this->assertNotNull($this->files($shadowid, 1));
+
+        // The quiz hides the attempt after it has ended.
+        $attemptobj = \mod_quiz\quiz_attempt::create_from_usage_id($qubaid);
+        $attemptobj->process_submit(time(), false);
+        $attemptobj->process_grade_submission(time());
+        $this->assertNull($this->files($shadowid, 1));
+        $this->setAdminUser();
+        $this->assertNotNull($this->files($shadowid, 1));
+    }
+
+    /**
+     * With silent progression, files of the feedback stay hidden during the attempt.
+     */
+    public function test_silent_stages_hide_files_of_feedback(): void {
+        [$qubaid, $slot] = $this->attempt([], 'student', ['feedbackmode' => 'silent']);
+        $this->call(
+            'qtype_multistage_advance_stage',
+            ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit', 'formdata' => $this->formdata($qubaid, $slot, '45')]
+        );
+        engine::reset_cache();
+        [$shadow, $options] = $this->files($this->shadow($qubaid, $slot), 1);
+        $this->assertTrue($shadow->get_question_state(1)->is_finished());
+        $this->assertSame(\question_display_options::HIDDEN, $options->feedback);
+        $this->assertSame(\question_display_options::HIDDEN, $options->generalfeedback);
+        $this->assertSame(\question_display_options::HIDDEN, $options->rightanswer);
+    }
+
+    /**
+     * The question editor returns with the session key, which the landing page checks.
+     */
+    public function test_return_address_has_the_session_key(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $url = new \moodle_url(local\children::return_url());
+        $this->assertSame(sesskey(), $url->param('sesskey'));
+        $this->assertSame(local\children::return_url(), clean_param(local\children::return_url(), PARAM_LOCALURL));
     }
 }

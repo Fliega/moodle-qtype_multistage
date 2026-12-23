@@ -39,6 +39,7 @@ $PAGE->set_title(get_string('childsaved', 'qtype_multistage'));
 
 $info = null;
 if ($questionid) {
+    require_sesskey();
     question_require_capability_on($questionid, 'edit');
     \qtype_multistage\local\children::hide_if_own($questionid);
     $info = \qtype_multistage\local\children::describe([$questionid])[$questionid] ?? null;
@@ -46,6 +47,8 @@ if ($questionid) {
 $PAGE->requires->js_call_amd('qtype_multistage/childsaved', 'init', [$info]);
 
 echo $OUTPUT->header();
-echo $OUTPUT->notification($info ? get_string('childsaved', 'qtype_multistage') : get_string('childcancelled', 'qtype_multistage'),
-    $info ? 'success' : 'info');
+echo $OUTPUT->notification(
+    $info ? get_string('childsaved', 'qtype_multistage') : get_string('childcancelled', 'qtype_multistage'),
+    $info ? 'success' : 'info'
+);
 echo $OUTPUT->footer();

@@ -34,7 +34,6 @@ require_once($CFG->libdir . '/questionlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class cleanup extends \core\task\scheduled_task {
-
     /** @var int Days before an unused usage or builder question is removed. */
     public const GRACEDAYS = 7;
 
@@ -59,15 +58,24 @@ class cleanup extends \core\task\scheduled_task {
              LEFT JOIN {question_attempts} qa ON qa.id = s.questionattemptid
                  WHERE s.questionattemptid IS NOT NULL AND qa.id IS NULL", [], 0, self::BATCH);
         // Usages never opened by their attempt. Opening the question later creates a new one.
-        $unbound = $DB->get_fieldset_select('qtype_multistage_shadows', 'questionusageid',
-            'questionattemptid IS NULL AND timecreated < ?', [$cutoff], 0, self::BATCH);
+        $unbound = $DB->get_fieldset_select(
+            'qtype_multistage_shadows',
+            'questionusageid',
+            'questionattemptid IS NULL AND timecreated < ?',
+            [$cutoff],
+            0,
+            self::BATCH
+        );
         $usages = array_unique(array_merge($orphans, $unbound));
         engine::delete_shadows($usages);
         // Registry rows whose usage disappeared some other way.
-        $DB->delete_records_select('qtype_multistage_shadows',
-            'NOT EXISTS (SELECT 1 FROM {question_usages} qu WHERE qu.id = {qtype_multistage_shadows}.questionusageid)');
+        $DB->delete_records_select(
+            'qtype_multistage_shadows',
+            'NOT EXISTS (SELECT 1 FROM {question_usages} qu WHERE qu.id = {qtype_multistage_shadows}.questionusageid)'
+        );
 
-        $unused = $DB->get_fieldset_sql("
+        $unused = $DB->get_fieldset_sql(
+            "
                 SELECT q.id
                   FROM {question} q
                   JOIN {question_versions} qv ON qv.questionid = q.id
@@ -75,11 +83,18 @@ class cleanup extends \core\task\scheduled_task {
                   JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
              LEFT JOIN {qtype_multistage_stages} st ON st.childquestionid = q.id
                  WHERE qc.idnumber = ? AND q.timecreated < ? AND st.id IS NULL",
-            [children::IDNUMBER, $cutoff], 0, self::BATCH);
+            [children::IDNUMBER, $cutoff],
+            0,
+            self::BATCH
+        );
         children::delete_unused($unused);
 
-        mtrace(sprintf('Multistage cleanup: %d stage usages and %d unused builder questions removed in %.1f s.',
-            count($usages), count($unused), microtime(true) - $start));
+        mtrace(sprintf(
+            'Multistage cleanup: %d stage usages and %d unused builder questions removed in %.1f s.',
+            count($usages),
+            count($unused),
+            microtime(true) - $start
+        ));
         if ($usages || $unused) {
             \qtype_multistage\event\shadows_cleaned::create([
                 'context' => \context_system::instance(),

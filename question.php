@@ -31,7 +31,7 @@ use qtype_multistage\local\state;
 /**
  * A question made of stages, each an ordinary question from the bank.
  *
- * The state of an attempt lives in the step variable _state, written only by server code
+ * The state of an attempt lives in the step variables _state and state, written only by server code
  * through {@see \qtype_multistage\external\advance_stage}. Grading reads it, so regrading
  * repeats the exact path the student took.
  *
@@ -41,7 +41,6 @@ use qtype_multistage\local\state;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_multistage_question extends question_graded_automatically {
-
     /**
      * @var stdClass options: navmode, backtrackpenalty, feedbackmode, grademethod, pathmultiplier,
      *      retrypenalty, ecfmode and showtimeline
@@ -61,7 +60,7 @@ class qtype_multistage_question extends question_graded_automatically {
     #[\Override]
     public function start_attempt(question_attempt_step $step, $variant) {
         $state = engine::start($this);
-        $step->set_qt_var(state::VAR, $state->encode());
+        $step->set_qt_var(state::START_VAR, $state->encode());
     }
 
     #[\Override]
@@ -82,7 +81,7 @@ class qtype_multistage_question extends question_graded_automatically {
      * @return state
      */
     public function state_from(array $response): state {
-        return state::decode($response[state::VAR] ?? null);
+        return state::decode(state::find($response));
     }
 
     #[\Override]
@@ -117,10 +116,8 @@ class qtype_multistage_question extends question_graded_automatically {
     #[\Override]
     public function is_same_response(array $prevresponse, array $newresponse) {
         // A form submission never carries the state, so it never changes anything.
-        if (!array_key_exists(state::VAR, $newresponse)) {
-            return true;
-        }
-        return ($prevresponse[state::VAR] ?? null) === $newresponse[state::VAR];
+        $new = state::find($newresponse);
+        return $new === null || state::find($prevresponse) === $new;
     }
 
     #[\Override]

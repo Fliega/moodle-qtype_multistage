@@ -87,7 +87,7 @@ one decision shapes the next.
 
 ## How it works
 
-The question keeps a small JSON state in its attempt steps (`_state`): locked stages with their score
+The question keeps a small JSON state in its attempt steps (`_state` in the first, `state` in later ones): locked stages with their score
 and answer summary, the active stage and the variables. Stage questions are attempted in a hidden question
 usage owned by this plugin. When a student locks a stage, the web service `qtype_multistage_advance_stage`
 grades the stage, follows the rules, starts the next stage and stores the new state as a step of the
@@ -151,7 +151,8 @@ handled by the quiz.
 ## Backup and restore
 
 Questions, stages and rules are backed up with the question bank; stage questions are mapped to their
-restored copies. Restored attempts keep their grades and show the recorded answer of each locked stage.
+restored copies. A stage question that is not in the backup is kept only on the same site and if you may use it;
+otherwise the stage is left without a question and the restore log names it. Restored attempts keep their grades and show the recorded answer of each locked stage.
 The hidden stage usages themselves are not part of a backup.
 
 ## Known limitations

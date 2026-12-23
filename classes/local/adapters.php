@@ -37,7 +37,6 @@ require_once($CFG->libdir . '/questionlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class adapters {
-
     /** @var adapter_interface[]|null qtype => adapter, filled on first use */
     private static ?array $map = null;
 
