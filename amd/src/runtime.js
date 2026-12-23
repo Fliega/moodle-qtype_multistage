@@ -141,7 +141,10 @@ class Runtime {
                 if (!pending.length || this.form.dataset.qmsFlushed) {
                     return;
                 }
+                // This submission is only held back. Nothing else may act on it: the question engine would disable the
+                // buttons, and the real submission below would lose the button that was pressed.
                 e.preventDefault();
+                e.stopImmediatePropagation();
                 const submitter = e.submitter || null;
                 Promise.all(pending.map((r) => r.saveDraft())).catch(() => null).finally(() => {
                     this.form.dataset.qmsFlushed = '1';

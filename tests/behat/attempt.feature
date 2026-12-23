@@ -1,4 +1,4 @@
-@qtype @qtype_multistage @javascript
+@qtype @qtype_multistage @javascript @accessibility
 Feature: Students work through the stages of a multistage question
   In order to solve a problem step by step
   As a student
@@ -15,8 +15,8 @@ Feature: Students work through the stages of a multistage question
       | user     | course | role    |
       | student1 | DB1    | student |
     And the following "activities" exist:
-      | activity | name           | course | preferredbehaviour |
-      | quiz     | Outage drill   | DB1    | deferredfeedback   |
+      | activity | name           | course | preferredbehaviour | grade |
+      | quiz     | Outage drill   | DB1    | deferredfeedback   | 10    |
     And the multistage sample question is in quiz "Outage drill"
 
   Scenario: Lock two stages, see the piped variable and finish
@@ -31,11 +31,12 @@ Feature: Students work through the stages of a multistage question
     Then I should see "Data recovery"
     And I should see "You have $1800 left."
     And the page should meet accessibility standards
-    And I set the field "Answer" to "54000"
+    And I set the field with xpath "//*[@data-qms-active]//input[contains(@name, '_answer')]" to "54000"
     And I press "Lock answer and continue"
     And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
     And I should see "You have completed all stages of this question."
     And I press "Finish attempt ..."
+    And I should see "Summary of attempt"
     And I press "Submit all and finish"
     And I click on "Submit all and finish" "button" in the "Submit all your answers and finish?" "dialogue"
     Then I should see "10.00 out of 10.00"
@@ -45,6 +46,7 @@ Feature: Students work through the stages of a multistage question
     And I press "Attempt quiz"
     And I set the field "Answer" to "45"
     And I press "Finish attempt ..."
+    And I should see "Summary of attempt"
     And I press "Submit all and finish"
     And I click on "Submit all and finish" "button" in the "Submit all your answers and finish?" "dialogue"
     Then I should see "3.33 out of 10.00"

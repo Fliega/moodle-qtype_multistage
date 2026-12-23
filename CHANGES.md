@@ -3,6 +3,7 @@
 
 ## 1.0.10 (2026-12-23)
 
+- Fixed: "Finish attempt" and "Next page" only reloaded the page when they were pressed right after typing an answer.
 - Fixed: regrading a quiz lost the stages a student had answered, and with them the marks of the question. The update
   prepares stored attempts for a regrade. Attempts that were regraded with an earlier version cannot be repaired; check
   the marks of such quizzes.
