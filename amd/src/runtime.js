@@ -125,6 +125,11 @@ class Runtime {
         const changed = (e) => {
             const active = this.active();
             if (active && active.contains(e.target)) {
+                if (!this.dirty && serialise(active) === this.lastsent) {
+                    // Leaving a field reports a change that is already saved. Clearing the status now would move the
+                    // button on a narrow screen while it is being pressed, and the click would be lost.
+                    return;
+                }
                 this.dirty = true;
                 this.status('');
                 window.clearTimeout(this.timer);
@@ -146,7 +151,9 @@ class Runtime {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 const submitter = e.submitter || null;
-                Promise.all(pending.map((r) => r.saveDraft())).catch(() => null).finally(() => {
+                // Without anything new to save the promises resolve before this event has ended, and the browser ignores
+                // a submission requested during a submit event. The timeout waits for the end of the event.
+                Promise.all(pending.map((r) => r.saveDraft())).catch(() => null).finally(() => window.setTimeout(() => {
                     this.form.dataset.qmsFlushed = '1';
                     if (typeof this.form.requestSubmit === 'function') {
                         this.form.requestSubmit(submitter);
@@ -155,7 +162,7 @@ class Runtime {
                     }
                     // If the page stays (for example a validation message), save again next time.
                     window.setTimeout(() => delete this.form.dataset.qmsFlushed, 1000);
-                });
+                }));
             }, true);
         }
     }

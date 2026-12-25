@@ -1,6 +1,12 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.11 (2026-12-25)
+
+- Fixed: "Finish attempt" and "Next page" did nothing on the first click when the last answer had already been saved.
+- Titles of stages and recorded answers with characters such as `&` are shown correctly.
+- Layout: the label that shows whether a stage is ready is larger.
+
 ## 1.0.10 (2026-12-23)
 
 - Fixed: "Finish attempt" and "Next page" only reloaded the page when they were pressed right after typing an answer.

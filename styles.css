@@ -324,3 +324,7 @@
 .qms-feedback {
     margin: .25rem 0 .75rem;
 }
+
+.qms-validity .badge {
+    font-size: 0.75rem;
+}
