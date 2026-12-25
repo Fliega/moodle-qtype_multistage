@@ -23,7 +23,7 @@ leaves out such names in later steps):
 | Field | Meaning |
 |---|---|
 | `shadow` | Shadow usage id |
-| `active` | Active stage: `key`, `slot`, `tries`, `vars` at its start, `prevslot` of the previous try |
+| `active` | Active stage: `key`, `slot`, `tries`, `vars` at its start, `prevslot` of the previous try, `fraction` of the unlocked answer once the attempt is submitted |
 | `history` | Locked stages: `key`, `title`, `slot`, `shadow`, `fraction` (null when it needs manual grading), `raw`, `clean`, `tries`, `weight`, `penalty` of the rule taken, `vars` at its start |
 | `vars` | All variables so far |
 | `backtracks` | Reopened stages |
@@ -33,6 +33,11 @@ leaves out such names in later steps):
 response without a state as unchanged, so quiz page saves and autosaves add no steps. The web service writes
 new states with `process_action($slot, ['state' => ...])`; deferred feedback keeps them as steps, and
 `process_finish()` grades the last one. Regrading replays the steps and therefore the same path.
+
+The answer of a stage that was not locked is only in the shadow usage, which is not in a backup. When a quiz attempt is
+submitted, an observer therefore writes its score as `fraction` into the stored state. It changes the stored value and adds no
+step, because a new step would raise the sequence check of an open quiz page. Grading uses it only when the shadow usage
+is missing.
 
 The parent always uses deferred feedback (deferred CBM when the quiz asks for it): stage feedback is
 handled by the question itself.

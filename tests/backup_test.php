@@ -27,6 +27,8 @@ use qtype_multistage\local\engine;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \backup_qtype_multistage_plugin
  * @covers     \restore_qtype_multistage_plugin
+ * @covers     \qtype_multistage\observer
+ * @covers     \qtype_multistage\task\store_scores
  */
 final class backup_test extends \advanced_testcase {
     /**
@@ -101,9 +103,15 @@ final class backup_test extends \advanced_testcase {
      * @param int $courseid course
      * @param array $changes file name => [pattern => replacement]
      * @param \stdClass|null $teacher teacher of the new course who restores it; the administrator if missing
+     * @param bool $users include people and their attempts
      * @return int id of the new course
      */
-    private function copy_course(int $courseid, array $changes = [], ?\stdClass $teacher = null): int {
+    private function copy_course(
+        int $courseid,
+        array $changes = [],
+        ?\stdClass $teacher = null,
+        bool $users = false
+    ): int {
         global $CFG, $USER;
         require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
         require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
@@ -116,7 +124,7 @@ final class backup_test extends \advanced_testcase {
             \backup::MODE_GENERAL,
             $USER->id
         );
-        $bc->get_plan()->get_setting('users')->set_value(false);
+        $bc->get_plan()->get_setting('users')->set_value($users);
         $bc->execute_plan();
         $file = $bc->get_results()['backup_destination'];
         $bc->destroy();
@@ -260,5 +268,115 @@ final class backup_test extends \advanced_testcase {
             'same id on another site' => ['foreign', false, true, false],
             'question type that cannot be a stage' => ['own', false, false, false],
         ];
+    }
+
+    /**
+     * A finished attempt of a student.
+     *
+     * @param array $answers action (commit or draft) => answer, in order
+     * @return array [quba id, course id]
+     */
+    private function finished_attempt(array $answers): array {
+        global $CFG, $PAGE;
+        require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
+        require_once(__DIR__ . '/helper.php');
+        $this->resetAfterTest();
+        // The observer runs after the transaction, which would never end inside the one of the test.
+        $this->preventResetByRollback();
+        engine::reset_cache();
+        [$qubaid, $slot, , $course] = \qtype_multistage_test_helper::start_quiz_attempt();
+        foreach ($answers as $action => $answer) {
+            engine::reset_cache();
+            $PAGE = new \moodle_page();
+            \qtype_multistage\external\advance_stage::execute($qubaid, $slot, 'sync');
+            $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+            $engine = engine::for_attempt($quba->get_question_attempt($slot));
+            $field = $engine->ensure()->get_field_prefix((int)$engine->state->active->slot) . 'answer';
+            engine::reset_cache();
+            $PAGE = new \moodle_page();
+            \qtype_multistage\external\advance_stage::execute($qubaid, $slot, $action, '', http_build_query([$field => $answer]));
+        }
+        engine::reset_cache();
+        $attempt = \mod_quiz\quiz_attempt::create_from_usage_id($qubaid);
+        $attempt->process_submit(time(), false);
+        $attempt->process_grade_submission(time());
+        engine::reset_cache();
+        $this->setAdminUser();
+        return [$qubaid, (int)$course->id];
+    }
+
+    /**
+     * The only quiz attempt of a course, loaded from the database.
+     *
+     * @param int $courseid course
+     * @return \question_usage_by_activity
+     */
+    private function restored_attempt(int $courseid): \question_usage_by_activity {
+        global $DB;
+        engine::reset_cache();
+        $id = $DB->get_field_sql("SELECT a.uniqueid
+                                    FROM {quiz_attempts} a
+                                    JOIN {quiz} q ON q.id = a.quiz
+                                   WHERE q.course = ?", [$courseid], MUST_EXIST);
+        return \question_engine::load_questions_usage_by_activity($id);
+    }
+
+    /**
+     * A restored attempt keeps the marks of a stage that was answered but not locked, also after a regrade.
+     *
+     * @dataProvider unlocked_stage_provider
+     * @param array $answers action => answer
+     * @param float $expected fraction of the question
+     */
+    public function test_regrade_after_restore(array $answers, float $expected): void {
+        [$qubaid, $courseid] = $this->finished_attempt($answers);
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        $this->assertEqualsWithDelta($expected, $quba->get_question_fraction(1), 1e-7);
+        $quba->regrade_all_questions(true);
+        $this->assertEqualsWithDelta($expected, $quba->get_question_fraction(1), 1e-7);
+
+        $quba = $this->restored_attempt($this->copy_course($courseid, [], null, true));
+        $this->assertNotEquals($qubaid, $quba->get_id());
+        $this->assertEqualsWithDelta($expected, $quba->get_question_fraction(1), 1e-7);
+        $quba->regrade_all_questions(true);
+        $this->assertEqualsWithDelta($expected, $quba->get_question_fraction(1), 1e-7);
+    }
+
+    /**
+     * Answers of the stage that is not locked.
+     *
+     * @return array
+     */
+    public static function unlocked_stage_provider(): array {
+        return [
+            'right answer' => [['commit' => '45', 'draft' => '54000'], 1.0],
+            'wrong answer' => [['commit' => '45', 'draft' => '1'], 1 / 3],
+            'no answer' => [['commit' => '45'], 1 / 3],
+            'nothing locked' => [['draft' => '45'], 1 / 3],
+        ];
+    }
+
+    /**
+     * Attempts finished before the update get their score from the background task.
+     */
+    public function test_scores_of_earlier_attempts(): void {
+        global $DB;
+        [$qubaid, $courseid] = $this->finished_attempt(['commit' => '45', 'draft' => '54000']);
+        // Version 1.0.11 and earlier did not store the score.
+        $sql = "name = 'state' AND " . $DB->sql_like('value', '?');
+        foreach ($DB->get_records_select('question_attempt_step_data', $sql, ['%"active":{%']) as $row) {
+            $data = json_decode($row->value);
+            unset($data->active->fraction);
+            $DB->set_field('question_attempt_step_data', 'value', json_encode($data), ['id' => $row->id]);
+        }
+        $steps = $DB->count_records('question_attempt_steps');
+        engine::reset_cache();
+        $this->expectOutputRegex('~1 attempt~');
+        (new \qtype_multistage\task\store_scores())->execute();
+        $this->assertSame($steps, $DB->count_records('question_attempt_steps'));
+
+        $quba = $this->restored_attempt($this->copy_course($courseid, [], null, true));
+        $quba->regrade_all_questions(true);
+        $this->assertEqualsWithDelta(1.0, $quba->get_question_fraction(1), 1e-7);
     }
 }

@@ -41,7 +41,7 @@ final class state {
     /** @var int Usage holding the stage questions. */
     public int $shadow = 0;
 
-    /** @var \stdClass|null Active stage: key, slot, tries, vars. Null when the question has ended. */
+    /** @var \stdClass|null Active stage: key, slot, tries, vars and, once submitted, fraction. Null when the question has ended. */
     public ?\stdClass $active = null;
 
     /** @var \stdClass[] Locked stages, in order. */

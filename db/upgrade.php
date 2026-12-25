@@ -57,5 +57,11 @@ function xmldb_qtype_multistage_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026122301, 'qtype', 'multistage');
     }
 
+    if ($oldversion < 2026122501) {
+        // Stored attempts get the score of a stage that was answered but not locked, so that a backup contains it.
+        \core\task\manager::queue_adhoc_task(new \qtype_multistage\task\store_scores(), true);
+        upgrade_plugin_savepoint(true, 2026122501, 'qtype', 'multistage');
+    }
+
     return true;
 }
