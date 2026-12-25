@@ -78,7 +78,7 @@ JavaScript and grading.
 | Moodle | 5.1 to 5.3 LTS |
 | PHP | 8.2 or later, as required by the Moodle release (8.3 or later for Moodle 5.2 and 5.3) |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.10 (beta) |
+| Release | 1.0.11 (beta) |
 | Dependencies | None. The question types used as stages have to be installed. |
 
 Moodle 5.0 and earlier are not supported. Cron has to run for the daily cleanup task.

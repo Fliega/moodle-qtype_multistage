@@ -140,6 +140,31 @@ final class external_test extends \externallib_advanced_testcase {
     }
 
     /**
+     * Titles and recorded answers are escaped once. Without the stage usage, as after a restore, the answer is a summary.
+     */
+    public function test_titles_and_recorded_answers_are_escaped_once(): void {
+        global $DB;
+        [$qubaid, $slot] = $this->attempt();
+        $DB->set_field('qtype_multistage_stages', 'title', 'Lag & <i>load</i>', ['stagekey' => 's1']);
+        \question_bank::notify_question_edited(
+            (int)$DB->get_field('question_attempts', 'questionid', ['questionusageid' => $qubaid, 'slot' => $slot])
+        );
+        $this->call('qtype_multistage_advance_stage', [
+            'qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit',
+            'formdata' => $this->formdata($qubaid, $slot, 'n<30 & more'),
+        ]);
+        engine::reset_cache();
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        engine::delete_shadows([engine::for_attempt($quba->get_question_attempt($slot))->state->shadow]);
+        engine::reset_cache();
+        $html = $quba->render_question($slot, new \question_display_options());
+        $this->assertStringContainsString('Lag &amp; load', $html);
+        $this->assertStringContainsString('n&lt;30 &amp; more', $html);
+        $this->assertStringNotContainsString('&amp;amp;', $html);
+        $this->assertStringNotContainsString('&amp;lt;', $html);
+    }
+
+    /**
      * Drafts, optional parameters left out, and another student's attempt.
      */
     public function test_draft_and_access(): void {

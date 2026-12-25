@@ -107,18 +107,18 @@ class qtype_multistage_renderer extends qtype_renderer {
             $item = [
                 'number' => $number,
                 'key' => $entry->key,
-                'title' => format_string($entry->title),
+                'title' => $this->title($entry->title),
                 'locked' => true,
                 'intro' => $stage ? $this->intro($stage, $entry->vars, $qa) : '',
                 'content' => $this->child($quba, (int)$entry->slot, $options, true, $qa),
-                'summary' => $quba && in_array((int)$entry->slot, $quba->get_slots()) ? '' : s($entry->clean),
+                'summary' => $quba && in_array((int)$entry->slot, $quba->get_slots()) ? '' : $entry->clean,
                 'showscore' => $showscores,
                 'score' => $fraction === null ? get_string('requiresgrading', 'question')
                     : format_float($stagemax * $fraction, 2) . ' / ' . format_float($stagemax, 2),
                 'needsgrading' => $fraction === null,
                 'tries' => (int)$entry->tries,
                 'canreopen' => $canreopen,
-                'reopenlabel' => get_string('reopenstage', 'qtype_multistage', format_string($entry->title)),
+                'reopenlabel' => get_string('reopenstage', 'qtype_multistage', $this->title($entry->title)),
             ];
             $context['stages'][] = $item;
             $context['timeline'][] = ['number' => $number, 'title' => $item['title'], 'done' => true,
@@ -133,7 +133,7 @@ class qtype_multistage_renderer extends qtype_renderer {
             $item = [
                 'number' => $number,
                 'key' => $state->active->key,
-                'title' => $stage ? format_string($stage->title) : s($state->active->key),
+                'title' => $stage ? $this->title($stage->title) : $state->active->key,
                 'active' => true,
                 'intro' => $stage ? $this->intro($stage, $state->active->vars, $qa) : '',
                 'content' => $this->child($shadow, (int)$state->active->slot, $options, !$editable, $qa),
@@ -167,6 +167,16 @@ class qtype_multistage_renderer extends qtype_renderer {
             ]]);
         }
         return $html;
+    }
+
+    /**
+     * Title of a stage as plain text, which the template escapes.
+     *
+     * @param string $title title
+     * @return string
+     */
+    private function title(string $title): string {
+        return format_string($title, true, ['escape' => false]);
     }
 
     /**

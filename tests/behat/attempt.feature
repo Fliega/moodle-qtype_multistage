@@ -50,3 +50,13 @@ Feature: Students work through the stages of a multistage question
     And I press "Submit all and finish"
     And I click on "Submit all and finish" "button" in the "Submit all your answers and finish?" "dialogue"
     Then I should see "3.33 out of 10.00"
+
+  Scenario: The page can be left with one click when the draft is already saved
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I set the field "Answer" to "45"
+    And I should see "Answer saved"
+    # The same answer again: the stage counts as changed, but there is nothing new to save.
+    And I set the field "Answer" to "45"
+    And I press "Finish attempt ..."
+    Then I should see "Summary of attempt"
