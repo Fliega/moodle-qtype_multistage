@@ -284,6 +284,7 @@ $string['stageworth'] = 'Worth {$a} marks';
 $string['start'] = 'Start';
 $string['startstage'] = 'Start stage';
 $string['taskcleanup'] = 'Clean up unused multistage data';
+$string['taskstorescores'] = 'Store scores of multistage stages that were not locked';
 $string['triesleft'] = 'Not fully correct. Tries left: {$a}';
 $string['unconnected'] = 'Not connected to the start';
 $string['value'] = 'Value';

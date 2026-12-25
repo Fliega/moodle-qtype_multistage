@@ -1,6 +1,13 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.12 (2026-12-25)
+
+- Fixed: regrading a quiz restored from a backup took away the marks of a stage that the student had answered but not
+  locked. The score of such a stage is now stored in the attempt when it is submitted. After the update a background task
+  adds it to the attempts already on the site. Backup files made before that do not contain the score: make a new backup
+  if the original course still exists, or do not regrade the restored copy.
+
 ## 1.0.11 (2026-12-25)
 
 - Fixed: "Finish attempt" and "Next page" did nothing on the first click when the last answer had already been saved.

@@ -514,6 +514,9 @@ final class engine {
     /**
      * Score of the unlocked answer in the active stage, used when an attempt ends without locking it.
      *
+     * The answer itself is only in the stage usage. An attempt from a backup does not have it and uses the score
+     * stored when the attempt was submitted.
+     *
      * @return float|null
      */
     public function active_fraction(): ?float {
@@ -523,7 +526,7 @@ final class engine {
         try {
             $quba = $this->load($this->state->shadow);
             if (!$quba || !in_array((int)$this->state->active->slot, $quba->get_slots())) {
-                return null;
+                return $this->stored_fraction();
             }
             $qa = $quba->get_question_attempt((int)$this->state->active->slot);
             $question = $qa->get_question();
@@ -544,6 +547,72 @@ final class engine {
     }
 
     /**
+     * Score of the active stage stored in the state.
+     *
+     * @return float|null null when no score is stored
+     */
+    private function stored_fraction(): ?float {
+        $fraction = $this->state->active->fraction ?? null;
+        return is_numeric($fraction) ? max(0.0, min(1.0, (float)$fraction)) : null;
+    }
+
+    /**
+     * Store the score of the active stage in the parent attempt, so that it is part of a backup.
+     *
+     * The stored state is changed in place. A new step would raise the sequence check of the quiz page, and Moodle would
+     * refuse the page of a student who has it open.
+     *
+     * @param question_attempt $qa parent attempt, saved
+     * @return bool whether the stored score changed
+     */
+    public static function store_active_fraction(question_attempt $qa): bool {
+        global $DB;
+        $engine = self::for_attempt($qa);
+        $fraction = $engine->active_fraction();
+        if (!$engine->state->active || $fraction === $engine->stored_fraction()) {
+            return false;
+        }
+        $engine->state->active->fraction = $fraction;
+        foreach ([state::VAR, state::START_VAR] as $name) {
+            foreach ($qa->get_reverse_step_iterator() as $step) {
+                if ($step->has_qt_var($name)) {
+                    return $DB->set_field(
+                        'question_attempt_step_data',
+                        'value',
+                        $engine->state->encode(),
+                        ['attemptstepid' => $step->get_id(), 'name' => $name]
+                    );
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Store the score of the active stage for every multistage question of a usage.
+     *
+     * @param int $qubaid usage id
+     * @return int number of attempts that changed
+     */
+    public static function store_active_fractions(int $qubaid): int {
+        global $DB;
+        $slots = $DB->get_fieldset_sql("
+                SELECT qa.slot
+                  FROM {question_attempts} qa
+                  JOIN {question} q ON q.id = qa.questionid
+                 WHERE qa.questionusageid = ? AND q.qtype = ?", [$qubaid, 'multistage']);
+        if (!$slots) {
+            return 0;
+        }
+        $quba = question_engine::load_questions_usage_by_activity($qubaid);
+        $changed = 0;
+        foreach ($slots as $slot) {
+            $changed += (int)self::store_active_fraction($quba->get_question_attempt((int)$slot));
+        }
+        return $changed;
+    }
+
+    /**
      * Does the active stage hold an answer?
      *
      * @return bool
@@ -554,7 +623,7 @@ final class engine {
         }
         $quba = $this->load($this->state->shadow);
         if (!$quba || !in_array((int)$this->state->active->slot, $quba->get_slots())) {
-            return false;
+            return $this->stored_fraction() !== null;
         }
         $qa = $quba->get_question_attempt((int)$this->state->active->slot);
         return $qa->get_question()->is_gradable_response($qa->get_last_qt_data());

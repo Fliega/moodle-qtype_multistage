@@ -160,6 +160,7 @@ Questions, stages and rules are backed up with the question bank, and stage ques
 A stage question that is not in the backup is kept only on the same site and if the person restoring may use it.
 Otherwise the stage is left without a question, and the restore log names it. Restored attempts keep their grades and show
 the recorded answer of each locked stage. The hidden stage usages are not part of a backup.
+The score of a stage that was answered but not locked is stored with the attempt, so a regrade of the copy keeps it.
 
 ## Accessibility
 
@@ -179,6 +180,8 @@ new stage. The dark mode of Boost is supported.
 - Regrading applies changed weights and penalties to the stored stage scores. A change to the grading of a stage question
   itself is not applied to locked stages.
 - Attempts that were regraded with a version before 1.0.10 may have lost stages and cannot be repaired.
+- Backup files made with a version before 1.0.12 do not contain the score of a stage that was answered but not locked. A
+  regrade of attempts restored from them gives that stage no marks.
 - Statistics and response analysis treat the multistage question as one question.
 - The Moodle app is not supported.
 
