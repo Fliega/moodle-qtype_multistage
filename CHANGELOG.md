@@ -1,6 +1,43 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.13 (2026-12-26)
+
+- Fixed: an attempt open in two windows, or a request sent twice on a bad connection, could lock the next stage empty,
+  with no marks, before the student had seen it. With strict navigation this was final. An outdated page is now refused
+  and loads again.
+- Fixed: with certainty-based marking, a question got no marks when the page was saved after the last stage. After the
+  update, a regrade of such a quiz gives the marks to finished attempts.
+- Fixed: a calculated value that was too large, for example from the answer 1e300, erased all stages of the student. Such
+  a value is now left empty.
+- Fixed: an answer that could not be saved was lost without a warning when the student left the page. The page now waits
+  for the saving, tries again, and asks before it is left with an unsaved answer.
+- Fixed: when the session had ended, the attempt page and the scenario builder were replaced by the login page, and
+  unsaved texts were lost. The page now stays open and shows a message.
+- Fixed: titles of stages and names of new stage questions were cut at the character "<", as in "Dose for n<30", and the
+  builder showed "&amp;" instead of "&" in names of questions.
+- Fixed: a JSON scenario with a text as the answer of a numerical question stopped with a database error. The message now
+  names the answer.
+- Fixed: a new version of a question with an additional stage could not be used to regrade a quiz, and a version without a
+  stage that attempts had used stopped the regrade of the whole quiz with an error. Stages can now be added. Attempts
+  whose stage is missing keep their marks and are listed, the others are regraded. Attempts that Moodle 5.3 created in
+  advance and nobody has opened begin with the start stage of the new version.
+- Fixed: when a student stayed on the page after the warning about an unsaved answer, the next "Lock answer and continue"
+  opened the page chosen before.
+- Fixed: an answer that could not be locked was not sent again by itself, and was lost when the time of the quiz ended.
+- Fixed: when a student locked a question and stayed on the page because another one was not saved, the buttons of the
+  locked question could not be used any more.
+- Fixed: when the server had stored an answer, but its reply was lost, the quiz could refuse the whole page, or an earlier
+  answer that was typed again did not count.
+- Fixed: links to pages of the course in the scenario text of a stage did not work after a restore or in a copy of the
+  course. Copies made with an earlier version keep the broken links: restore them again, or correct the links in the
+  question.
+- Fixed: in the preset "Diagnostic branching tree", the titles "Follow-up on the best choice" and "Recovery" told students
+  whether their first choice was right, also when marks and feedback were hidden. Both stages now have the same title and
+  text; the names of their questions, which only teachers see, tell them apart. Existing questions are not changed: if one
+  was made from this preset, please check the titles of its stages.
+- Fixed: the response history showed "Saved: {$a}" until the first stage was locked.
+
 ## 1.0.12 (2026-12-25)
 
 - Fixed: regrading a quiz restored from a backup took away the marks of a stage that the student had answered but not

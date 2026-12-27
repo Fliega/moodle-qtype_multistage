@@ -54,6 +54,7 @@ class advance_stage extends external_api {
             'action' => new external_value(PARAM_ALPHA, 'sync, draft, commit or reopen'),
             'stagekey' => new external_value(PARAM_ALPHANUMEXT, 'Stage to reopen', VALUE_DEFAULT, ''),
             'formdata' => new external_value(PARAM_RAW, 'URL-encoded fields of the active stage', VALUE_DEFAULT, ''),
+            'rev' => new external_value(PARAM_INT, 'Revision of the state the page shows, 0 to skip the check', VALUE_DEFAULT, 0),
         ]);
     }
 
@@ -65,6 +66,7 @@ class advance_stage extends external_api {
      * @param string $action action
      * @param string $stagekey stage key for reopen
      * @param string $formdata form fields
+     * @param int $rev revision of the state the page shows
      * @return array
      */
     public static function execute(
@@ -72,7 +74,8 @@ class advance_stage extends external_api {
         int $slot,
         string $action,
         string $stagekey = '',
-        string $formdata = ''
+        string $formdata = '',
+        int $rev = 0
     ): array {
         global $DB;
         $params = self::validate_parameters(self::execute_parameters(), compact(
@@ -80,7 +83,8 @@ class advance_stage extends external_api {
             'slot',
             'action',
             'stagekey',
-            'formdata'
+            'formdata',
+            'rev'
         ));
         if (!in_array($params['action'], self::ACTIONS, true)) {
             throw new \invalid_parameter_exception('Unknown action');
@@ -93,6 +97,10 @@ class advance_stage extends external_api {
             throw new \moodle_exception('errnotactive', 'qtype_multistage');
         }
         $engine = engine::for_attempt($qa);
+        if ($params['action'] !== 'sync' && $params['rev'] && $params['rev'] !== $engine->state->rev) {
+            // A second window, or a request sent again after its answer was lost: it must not lock the next, unread stage.
+            throw new \moodle_exception('erroutofdate', 'qtype_multistage');
+        }
         $post = [];
         if ($params['formdata'] !== '') {
             parse_str($params['formdata'], $post);
@@ -117,7 +125,13 @@ class advance_stage extends external_api {
                 break;
         }
         if ($engine->changed) {
-            $access->quba->process_action($params['slot'], [state::VAR => $engine->state->encode()]);
+            $step = [state::VAR => $engine->state->encode()];
+            $certainty = $qa->get_last_behaviour_var('certainty');
+            if ($certainty !== null) {
+                // Certainty-based marking takes the certainty of the last step.
+                $step['-certainty'] = $certainty;
+            }
+            $access->quba->process_action($params['slot'], $step);
             \question_engine::save_questions_usage_by_activity($access->quba);
             if ($access->quizattempt) {
                 $DB->set_field('quiz_attempts', 'timemodified', time(), ['id' => $access->quizattempt->id]);

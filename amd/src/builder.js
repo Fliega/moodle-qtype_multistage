@@ -26,7 +26,6 @@
 
 /* eslint-disable complexity, no-nested-ternary, promise/no-nesting */
 
-import Ajax from 'core/ajax';
 import Config from 'core/config';
 import Modal from 'core/modal';
 import ModalSaveCancel from 'core/modal_save_cancel';
@@ -35,6 +34,7 @@ import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import {getStrings} from 'core/str';
+import {request, showError} from 'qtype_multistage/request';
 
 /** @type {string[]} Language strings used by the builder. */
 const STRINGS = [
@@ -58,15 +58,6 @@ const STRINGS = [
 
 /** @type {RegExp} Names teachers may give to stages and variables. */
 const NAME = /^[a-z][a-z0-9_]{0,39}$/;
-
-/**
- * Call a web service with a native promise (core/ajax returns jQuery promises).
- *
- * @param {string} methodname function
- * @param {Object} args arguments
- * @returns {Promise<Object>}
- */
-const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
 
 /**
  * Create an element.
@@ -102,7 +93,7 @@ const el = (tag, attrs = {}, children = []) => {
     return node;
 };
 
-/** @type {Object} Blueprints used by the presets. */
+/** @type {Object} Blueprints used by the presets. Students see titles and keys, so branches must not say which one was right. */
 const PRESETS = {
     linear: [
         {key: 's1', title: 'Step 1: Set up', weight: 1, question: {qtype: 'numerical', name: 'Set up',
@@ -119,11 +110,13 @@ const PRESETS = {
             text: 'Which action do you take first?', answers: [{answer: 'Option A', fraction: 1},
                 {answer: 'Option B', fraction: 0}, {answer: 'Option C', fraction: 0}]},
         transitions: [{to: 's2a', type: 'fraction_gte', value: '1'}, {to: 's2b', type: 'always'}]},
-        {key: 's2a', title: 'Follow-up on the best choice', weight: 2, optimal: 1, question: {qtype: 'shortanswer',
-            name: 'Follow-up', text: 'You chose {{s1.clean}}. What is the next step?', answers: [{answer: 'monitor', fraction: 1}]},
+        {key: 's2a', title: 'Next step', weight: 2, optimal: 1, question: {qtype: 'shortanswer',
+            name: 'Next step after the best choice', text: 'You chose {{s1.clean}}. What do you do next?',
+            answers: [{answer: 'monitor', fraction: 1}]},
         transitions: [{to: 's3', type: 'always'}]},
-        {key: 's2b', title: 'Recovery', weight: 2, question: {qtype: 'shortanswer', name: 'Recovery',
-            text: 'You chose {{s1.clean}}. How do you recover?', answers: [{answer: 'rollback', fraction: 1}]},
+        {key: 's2b', title: 'Next step', weight: 2, question: {qtype: 'shortanswer',
+            name: 'Next step after another choice', text: 'You chose {{s1.clean}}. What do you do next?',
+            answers: [{answer: 'rollback', fraction: 1}]},
         transitions: [{to: 's3', type: 'always', penalty: 0.1}]},
         {key: 's3', title: 'Reflection', weight: 1, optimal: 1, question: {qtype: 'essay', name: 'Reflection',
             text: 'Reflect on your decisions.'}, transitions: []},
@@ -1310,7 +1303,7 @@ class Builder {
         let modal = null;
         const load = () => {
             const pending = new Pending('qtype_multistage/search');
-            call('qtype_multistage_search_questions', {contextid: this.config.contextid, query: search.value, qtype: ''})
+            request('qtype_multistage_search_questions', {contextid: this.config.contextid, query: search.value, qtype: ''})
                 .then((data) => {
                     results.replaceChildren(...data.questions.map((q) => el('button', {'type': 'button',
                         'class': 'list-group-item list-group-item-action', 'on': {click: () => {
@@ -1337,7 +1330,7 @@ class Builder {
                     }
                     return null;
                 })
-                .catch(Notification.exception)
+                .catch(showError)
                 .finally(() => pending.resolve());
         };
         search.addEventListener('input', () => {
@@ -1409,7 +1402,7 @@ class Builder {
         addToast(this.str.creatingquestions);
         const jobs = stages.map((b) => {
             if (b.question && !b.childquestionid) {
-                return call('qtype_multistage_create_child', {contextid: this.config.contextid,
+                return request('qtype_multistage_create_child', {contextid: this.config.contextid,
                     blueprint: JSON.stringify(b.question)}).then((q) => {
                     b.childquestionid = q.id;
                     b.child = {id: q.id, name: q.name, qtype: q.qtype, qtypename: q.qtypename, version: 1, own: true,
@@ -1448,7 +1441,7 @@ class Builder {
         const go = () => this.loadBlueprint(JSON.parse(JSON.stringify(PRESETS[name])).map((b) => Object.assign({initial: 0}, b,
             {initial: b.key === 's1' ? 1 : 0})), true)
             .then(() => addToast(this.str.presetdone))
-            .catch(Notification.exception);
+            .catch(showError);
         if (this.model.stages.some((s) => s.childquestionid)) {
             Notification.saveCancelPromise(this.str.presets, this.str.presetconfirm, this.str.presets).then(go).catch(() => null);
         } else {
@@ -1457,7 +1450,7 @@ class Builder {
     }
 
     /**
-     * Paste a JSON blueprint, for example one written with an AI assistant.
+     * Paste a JSON blueprint.
      */
     importDialog() {
         const area = el('textarea', {'class': 'form-control font-monospace', 'rows': 14, 'aria-label': this.str.importjson});
@@ -1481,7 +1474,7 @@ class Builder {
                 }
                 this.loadBlueprint(stages.slice(0, this.config.maxstages), true)
                     .then(() => addToast(this.str.importdone))
-                    .catch(Notification.exception);
+                    .catch(showError);
             });
             return modal;
         }).catch(Notification.exception);

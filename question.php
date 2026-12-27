@@ -50,6 +50,12 @@ class qtype_multistage_question extends question_graded_automatically {
     /** @var graph stages and rules */
     public $graph;
 
+    /** @var string|null state of the latest step that had one, as far as this request has seen it */
+    private $laststate = null;
+
+    /** @var int first step of the attempt in the database, 0 while it is not stored */
+    private $firststepid = 0;
+
     #[\Override]
     public function make_behaviour(question_attempt $qa, $preferredbehaviour) {
         // Stages give their own feedback, so the parent always uses deferred feedback (or CBM when the quiz asks for it).
@@ -61,6 +67,13 @@ class qtype_multistage_question extends question_graded_automatically {
     public function start_attempt(question_attempt_step $step, $variant) {
         $state = engine::start($this);
         $step->set_qt_var(state::START_VAR, $state->encode());
+        $this->apply_attempt_state($step);
+    }
+
+    #[\Override]
+    public function apply_attempt_state(question_attempt_step $step) {
+        $this->laststate = state::find($step->get_qt_data());
+        $this->firststepid = (int)$step->get_id();
     }
 
     #[\Override]
@@ -77,11 +90,35 @@ class qtype_multistage_question extends question_graded_automatically {
     /**
      * State stored in a response.
      *
+     * With certainty-based marking, a step can contain the certainty only. The state of the step before still counts.
+     *
      * @param array $response response
      * @return state
      */
     public function state_from(array $response): state {
-        return state::decode(state::find($response));
+        return state::decode(state::find($response) ?? $this->last_state());
+    }
+
+    /**
+     * Latest state of this attempt.
+     *
+     * @return string|null
+     */
+    private function last_state(): ?string {
+        global $DB;
+        if ($this->firststepid) {
+            $sql = "SELECT d.value
+                      FROM {question_attempt_steps} f
+                      JOIN {question_attempt_steps} s ON s.questionattemptid = f.questionattemptid
+                      JOIN {question_attempt_step_data} d ON d.attemptstepid = s.id
+                     WHERE f.id = :step AND d.name = :name
+                  ORDER BY s.sequencenumber DESC";
+            $stored = $DB->get_field_sql($sql, ['step' => $this->firststepid, 'name' => state::VAR], IGNORE_MULTIPLE);
+            if ($stored !== false) {
+                return $stored;
+            }
+        }
+        return $this->laststate;
     }
 
     #[\Override]
@@ -91,7 +128,8 @@ class qtype_multistage_question extends question_graded_automatically {
         foreach ($state->history as $entry) {
             $parts[] = $entry->title . ': ' . $entry->clean;
         }
-        return $parts ? implode('; ', $parts) : null;
+        // The response history has no text for null, it would show a raw placeholder.
+        return $parts ? implode('; ', $parts) : '-';
     }
 
     #[\Override]
@@ -117,7 +155,9 @@ class qtype_multistage_question extends question_graded_automatically {
     public function is_same_response(array $prevresponse, array $newresponse) {
         // A form submission never carries the state, so it never changes anything.
         $new = state::find($newresponse);
-        return $new === null || state::find($prevresponse) === $new;
+        $old = state::find($prevresponse);
+        $this->laststate = $new ?? $old ?? $this->laststate;
+        return $new === null || $old === $new;
     }
 
     #[\Override]
@@ -142,17 +182,64 @@ class qtype_multistage_question extends question_graded_automatically {
         return [];
     }
 
+    /**
+     * Whether an attempt at this version can be regraded with another one.
+     *
+     * @param question_definition $otherversion version to regrade with
+     * @return string|null reason why not
+     */
     #[\Override]
     public function validate_can_regrade_with_other_version(question_definition $otherversion): ?string {
         $message = parent::validate_can_regrade_with_other_version($otherversion);
         if ($message) {
             return $message;
         }
-        $missing = array_diff(array_keys($otherversion->graph->stages), array_keys($this->graph->stages));
+        $missing = array_diff(array_keys($this->graph->stages), array_keys($otherversion->graph->stages));
         if ($missing) {
             return get_string('regradestagesmissing', 'qtype_multistage', implode(', ', $missing));
         }
         return null;
+    }
+
+    #[\Override]
+    public function update_attempt_state_data_for_new_version(
+        question_attempt_step $oldstep,
+        question_definition $oldquestion
+    ) {
+        // The parent method asks the new version about the old one. The answer depends on the direction.
+        $message = $oldquestion->validate_can_regrade_with_other_version($this);
+        if ($message) {
+            throw new coding_exception($message);
+        }
+        $data = $oldstep->get_qt_data();
+        if ($this->graph->initial_key() !== $oldquestion->graph->initial_key() && $oldquestion->is_untouched($oldstep)) {
+            // Created in advance and never opened: the student begins with the start stage of this version.
+            unset($data[state::VAR]);
+            $data[state::START_VAR] = engine::start($this)->encode();
+        }
+        return $data;
+    }
+
+    /**
+     * Whether nothing has happened in an attempt at this version since it was created.
+     *
+     * A regrade passes the first step only. Later steps, and the usage that is made when the stage is shown for the first
+     * time, are in the database. In case of doubt the attempt counts as begun, so no answer is lost.
+     *
+     * @param question_attempt_step $firststep first step of the attempt
+     * @return bool
+     */
+    private function is_untouched(question_attempt_step $firststep): bool {
+        global $DB;
+        $stored = state::find($firststep->get_qt_data());
+        $state = state::decode($stored);
+        // An attempt that builds on the last one starts with its stages. A later state may not be in the database yet.
+        if (!$state->active || $state->history || $state->shadow || $this->laststate !== $stored || !$firststep->get_id()) {
+            return false;
+        }
+        $attemptid = $DB->get_field('question_attempt_steps', 'questionattemptid', ['id' => $firststep->get_id()]);
+        return $attemptid && $DB->count_records('question_attempt_steps', ['questionattemptid' => $attemptid]) === 1
+            && !$DB->record_exists('qtype_multistage_shadows', ['questionattemptid' => $attemptid]);
     }
 
     /**

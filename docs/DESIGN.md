@@ -27,7 +27,7 @@ leaves out such names in later steps):
 | `history` | Locked stages: `key`, `title`, `slot`, `shadow`, `fraction` (null when it needs manual grading), `raw`, `clean`, `tries`, `weight`, `penalty` of the rule taken, `vars` at its start |
 | `vars` | All variables so far |
 | `backtracks` | Reopened stages |
-| `rev` | Raised on every change |
+| `rev` | Raised on every change. The page sends the value it was made from, and the web service refuses an outdated one, so a second window or a repeated request cannot act on a stage it has not shown |
 
 `get_expected_data()` is empty, so a form post can never contain `state`. `is_same_response()` treats a
 response without a state as unchanged, so quiz page saves and autosaves add no steps. The web service writes
@@ -40,7 +40,8 @@ step, because a new step would raise the sequence check of an open quiz page. Gr
 is missing.
 
 The parent always uses deferred feedback (deferred CBM when the quiz asks for it): stage feedback is
-handled by the question itself.
+handled by the question itself. With certainty-based marking, a save of the quiz page makes a step that holds the certainty
+only. Grading then takes the state of the step before.
 
 ## Isolation of stage questions on the page
 

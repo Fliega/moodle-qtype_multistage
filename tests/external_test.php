@@ -334,4 +334,360 @@ final class external_test extends \externallib_advanced_testcase {
         $this->assertSame(sesskey(), $url->param('sesskey'));
         $this->assertSame(local\children::return_url(), clean_param(local\children::return_url(), PARAM_LOCALURL));
     }
+
+    /**
+     * A second window, or a request that is sent again after its answer was lost, must not lock the next stage unread.
+     */
+    public function test_outdated_page(): void {
+        [$qubaid, $slot] = $this->attempt([], 'student', ['navmode' => 'free']);
+        $request = ['qubaid' => $qubaid, 'slot' => $slot, 'formdata' => $this->formdata($qubaid, $slot, '45'), 'rev' => 1];
+        $result = $this->call('qtype_multistage_advance_stage', ['action' => 'commit'] + $request);
+        $this->assertSame('next', $result['data']['outcome']);
+        foreach (['commit', 'draft', 'reopen'] as $action) {
+            engine::reset_cache();
+            $result = $this->call('qtype_multistage_advance_stage', ['action' => $action, 'stagekey' => 's1'] + $request);
+            $this->assertTrue($result['error']);
+            $this->assertSame('erroutofdate', $result['exception']->errorcode);
+        }
+        engine::reset_cache();
+        // The page still gets the sequence check of the quiz.
+        $result = $this->call('qtype_multistage_advance_stage', ['action' => 'sync'] + $request);
+        $this->assertFalse($result['error']);
+        $state = $this->state($qubaid, $slot);
+        $this->assertSame('s2', $state->active->key);
+        $this->assertCount(1, $state->history);
+        // The response history has a text for each step, also for those without a locked stage.
+        $attempt = \question_engine::load_questions_usage_by_activity($qubaid)->get_question_attempt($slot);
+        foreach ($attempt->get_step_iterator() as $step) {
+            $this->assertStringNotContainsString('{$a}', $attempt->summarise_action($step));
+        }
+        // The page of the second stage goes on.
+        $result = $this->call('qtype_multistage_advance_stage', ['action' => 'commit', 'rev' => $state->rev,
+            'formdata' => $this->formdata($qubaid, $slot, '54000')] + $request);
+        $this->assertTrue($result['data']['terminal']);
+    }
+
+    /**
+     * The page gets the revision it has to send.
+     */
+    public function test_page_has_the_revision(): void {
+        global $PAGE;
+        [$qubaid, $slot] = $this->attempt();
+        $this->call('qtype_multistage_advance_stage', [
+            'qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit', 'formdata' => $this->formdata($qubaid, $slot, '45'),
+        ]);
+        engine::reset_cache();
+        $PAGE = new \moodle_page();
+        $PAGE->set_url('/');
+        $PAGE->set_context(\context_system::instance());
+        \question_engine::load_questions_usage_by_activity($qubaid)
+            ->render_question($slot, new \question_display_options());
+        $this->assertMatchesRegularExpression(
+            '~qtype_multistage/runtime.*"?rev"?:2\b~s',
+            $PAGE->requires->get_end_code()
+        );
+    }
+
+    /**
+     * An answer that is too large to calculate with does not erase the stages of the student.
+     */
+    public function test_answer_too_large(): void {
+        global $DB;
+        [$qubaid, $slot] = $this->attempt();
+        $DB->set_field(
+            'qtype_multistage_stages',
+            'exportsjson',
+            json_encode([['name' => 'lag_sec', 'source' => 'expr:num(raw) * 1200']]),
+            ['stagekey' => 's1']
+        );
+        \question_bank::notify_question_edited(
+            (int)$DB->get_field('question_attempts', 'questionid', ['questionusageid' => $qubaid, 'slot' => $slot])
+        );
+        $result = $this->call('qtype_multistage_advance_stage', [
+            'qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit', 'formdata' => $this->formdata($qubaid, $slot, '1e307'),
+        ]);
+        $this->assertFalse($result['error']);
+        $state = $this->state($qubaid, $slot);
+        $this->assertSame('s2b', $state->active->key);
+        $this->assertSame('1e307', $state->history[0]->raw);
+        $this->assertSame('', $state->vars['lag_sec']);
+    }
+
+    /**
+     * Names of questions reach the builder as plain text, complete and escaped by the browser only.
+     */
+    public function test_names_with_signs(): void {
+        [, , , , $context] = $this->attempt();
+        $this->setAdminUser();
+        $name = 'Ohm & "Volt", n<30';
+        $result = $this->call('qtype_multistage_create_child', [
+            'contextid' => $context->id,
+            'blueprint' => json_encode(['qtype' => 'truefalse', 'name' => $name, 'text' => 'Is it?', 'correct' => 1]),
+        ]);
+        $this->assertSame($name, $result['data']['name']);
+        $id = $result['data']['id'];
+        $this->assertSame($name, local\children::describe([$id])[$id]['name']);
+        $category = $this->getDataGenerator()->get_plugin_generator('core_question')->create_question_category(
+            ['contextid' => $context->id, 'name' => 'Lab & <i>theory</i>, p<0.05']
+        );
+        $this->getDataGenerator()->get_plugin_generator('core_question')
+            ->create_question('truefalse', null, ['category' => $category->id, 'name' => $name]);
+        $result = $this->call('qtype_multistage_search_questions', ['contextid' => $context->id, 'query' => 'n<30']);
+        $this->assertSame([$name], array_column($result['data']['questions'], 'name'));
+        $this->assertSame(['Lab & theory, p<0.05'], array_column($result['data']['questions'], 'category'));
+    }
+
+    /**
+     * Definitions that cannot be stored are refused with a reason, before anything is written.
+     */
+    public function test_definitions_that_cannot_be_stored(): void {
+        global $DB;
+        [, , , , $context] = $this->attempt();
+        $this->setAdminUser();
+        $before = $DB->count_records('question');
+        foreach (['five', '1e999'] as $answer) {
+            $result = $this->call('qtype_multistage_create_child', ['contextid' => $context->id, 'blueprint' => json_encode(
+                ['qtype' => 'numerical', 'text' => 'x', 'answers' => [['answer' => $answer, 'fraction' => 1]]]
+            )]);
+            $this->assertSame('errblueprintnumber', $result['exception']->errorcode);
+        }
+        $lists = ['qtype' => 'shortanswer', 'name' => ['a'], 'answers' => [['answer' => 'x', 'fraction' => 1]]];
+        $result = $this->call('qtype_multistage_create_child', ['contextid' => $context->id, 'blueprint' => json_encode($lists)]);
+        $this->assertSame('invalidparameter', $result['exception']->errorcode);
+        $right = ['qtype' => 'truefalse', 'text' => 'x', 'correct' => 1];
+        $result = $this->call('qtype_multistage_create_child', [
+            'contextid' => \context_course::instance(SITEID)->id, 'blueprint' => json_encode($right),
+        ]);
+        $this->assertSame('invalidparameter', $result['exception']->errorcode);
+        $this->assertSame($before, $DB->count_records('question'));
+        $numbers = [['answer' => '54000', 'fraction' => 1], ['answer' => '-1.5e3', 'fraction' => 0], ['answer' => '*']];
+        $result = $this->call('qtype_multistage_create_child', ['contextid' => $context->id, 'blueprint' => json_encode(
+            ['qtype' => 'numerical', 'text' => 'x', 'answers' => $numbers]
+        )]);
+        $this->assertFalse($result['error']);
+        $this->assertSame(3, $DB->count_records('question_answers', ['question' => $result['data']['id']]));
+    }
+
+    /**
+     * A new version may add stages. When it has lost one, its attempts are left out of the regrade of the quiz.
+     */
+    public function test_regrade_with_another_version(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/quiz/report/reportlib.php');
+        require_once($CFG->dirroot . '/mod/quiz/report/overview/report.php');
+        [$qubaid, $slot] = $this->attempt();
+        foreach (['45', '54000'] as $answer) {
+            $this->call('qtype_multistage_advance_stage', ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit',
+                'formdata' => $this->formdata($qubaid, $slot, $answer)]);
+            engine::reset_cache();
+        }
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        $quba->finish_all_questions();
+        \question_engine::save_questions_usage_by_activity($quba);
+        $this->assertEqualsWithDelta(1.0, $quba->get_question_fraction($slot), 1e-7);
+
+        // Another way through a new stage, and the first stage counts more.
+        $this->setAdminUser();
+        $question = $quba->get_question($slot);
+        $definition = json_decode($question->graph->to_json(), true);
+        $children = array_column($definition['stages'], 'childquestionid', 'key');
+        $definition['stages'][0]['transitions'][1]['penalty'] = 0.5;
+        $definition['stages'][] = ['key' => 's3', 'title' => 'Report', 'childquestionid' => $children['s2b'], 'weight' => 4,
+            'transitions' => []];
+        $definition['stages'][1]['transitions'] = [['to' => 's3', 'type' => 'fraction_lt', 'value' => '0.5']];
+        $longer = $this->new_version($question, $definition);
+        $this->assertNull($quba->validate_can_regrade_with_other_version($slot, $longer));
+        $quba->regrade_question($slot, true, null, $longer);
+        $this->assertEqualsWithDelta(1.0, $quba->get_question_fraction($slot), 1e-7);
+        $this->assertCount(2, $quba->get_question($slot)->state_from([])->history);
+
+        // The way back would lose the new stage.
+        $reason = $quba->validate_can_regrade_with_other_version($slot, $question);
+        $this->assertSame(get_string('regradestagesmissing', 'qtype_multistage', 's3'), $reason);
+        try {
+            $quba->regrade_question($slot, true, null, $question);
+            $this->fail('The regrade has to be refused.');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString($reason, $e->getMessage());
+        }
+
+        // The regrade of the quiz reports the attempt and does not stop.
+        $definition = json_decode($question->graph->to_json(), true);
+        $definition['stages'][2]['key'] = 'crash';
+        $definition['stages'][0]['transitions'][1]['to'] = 'crash';
+        $this->new_version($question, $definition);
+        $attempt = $DB->get_record('quiz_attempts', ['uniqueid' => $qubaid]);
+        $quiz = $DB->get_record('quiz', ['id' => $attempt->quiz]);
+        $report = new \quiz_overview_report();
+        $report->init(
+            'overview',
+            'quiz_overview_settings_form',
+            $quiz,
+            get_coursemodule_from_instance('quiz', $quiz->id),
+            get_course($quiz->course)
+        );
+        $this->assertSame(
+            [$slot => get_string('regradestagesmissing', 'qtype_multistage', 's2b')],
+            $report->regrade_attempt($attempt)
+        );
+        engine::reset_cache();
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        $this->assertEqualsWithDelta(1.0, $quba->get_question_fraction($slot), 1e-7);
+    }
+
+    /**
+     * An attempt that nobody has opened begins with the start stage of the new version, any other one keeps its place.
+     *
+     * Moodle creates attempts in advance and moves them to the newest version when the student starts.
+     *
+     * @dataProvider start_stage_provider
+     * @param string $progress what has happened in the attempt
+     * @param string|null $expected key of the active stage after the regrade, null when the question has ended
+     */
+    public function test_regrade_with_another_start_stage(string $progress, ?string $expected): void {
+        global $DB;
+        [$qubaid, $slot] = $this->attempt();
+        $answers = ['locked' => ['45'], 'unsaved' => [], 'ended' => ['45', '54000']][$progress] ?? [];
+        if ($progress === 'viewed') {
+            // The page was shown, but its first request has not arrived.
+            \question_engine::load_questions_usage_by_activity($qubaid)
+                ->render_question($slot, new \question_display_options());
+        } else if ($progress === 'opened' || $progress === 'draft') {
+            $this->call('qtype_multistage_advance_stage', ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'draft',
+                'formdata' => $this->formdata($qubaid, $slot, $progress === 'draft' ? '45' : '')]);
+        }
+        foreach ($answers as $answer) {
+            $this->call('qtype_multistage_advance_stage', ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit',
+                'formdata' => $this->formdata($qubaid, $slot, $answer)]);
+            engine::reset_cache();
+        }
+        engine::reset_cache();
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        if ($progress === 'unsaved') {
+            // Progress that is not in the database yet.
+            $engine = engine::for_attempt($quba->get_question_attempt($slot));
+            $engine->commit([$engine->ensure()->get_field_prefix((int)$engine->state->active->slot) . 'answer' => '45']);
+            $quba->process_action($slot, [local\state::VAR => $engine->state->encode()]);
+        }
+        $before = $quba->get_question($slot)->state_from($quba->get_question_attempt($slot)->get_last_qt_data());
+
+        $this->setAdminUser();
+        $question = $quba->get_question($slot);
+        $definition = json_decode($question->graph->to_json(), true);
+        $definition['stages'][0]['initial'] = 0;
+        array_unshift($definition['stages'], ['key' => 'intro', 'title' => 'Briefing', 'initial' => 1, 'weight' => 1,
+            'childquestionid' => $definition['stages'][2]['childquestionid'],
+            'transitions' => [['to' => 's1', 'type' => 'always']]]);
+        $longer = $this->new_version($question, $definition);
+        $this->assertNull($quba->validate_can_regrade_with_other_version($slot, $longer));
+        $quba->regrade_question($slot, false, null, $longer);
+        \question_engine::save_questions_usage_by_activity($quba);
+
+        engine::reset_cache();
+        $state = $this->state($qubaid, $slot);
+        $this->assertSame($expected, $state->active->key ?? null);
+        if ($expected === 'intro') {
+            $html = \question_engine::load_questions_usage_by_activity($qubaid)
+                ->render_question($slot, new \question_display_options());
+            $this->assertStringContainsString('Briefing', $html);
+            $this->assertSame(1, $DB->count_records('question_attempt_steps', ['questionattemptid' =>
+                $quba->get_question_attempt($slot)->get_database_id()]));
+        } else {
+            $this->assertEquals($before, $state);
+        }
+    }
+
+    /**
+     * Attempts for {@see test_regrade_with_another_start_stage()}.
+     *
+     * @return array
+     */
+    public static function start_stage_provider(): array {
+        return [
+            'created in advance' => ['new', 'intro'],
+            'page shown' => ['viewed', 's1'],
+            'opened' => ['opened', 's1'],
+            'answer saved' => ['draft', 's1'],
+            'first stage locked' => ['locked', 's2'],
+            'first stage locked, not in the database' => ['unsaved', 's2'],
+            'ended' => ['ended', null],
+        ];
+    }
+
+    /**
+     * Save a new version of a question.
+     *
+     * @param \qtype_multistage_question $question a version of the question
+     * @param array $definition definition of the stages
+     * @return \qtype_multistage_question
+     */
+    private function new_version(\qtype_multistage_question $question, array $definition): \qtype_multistage_question {
+        $data = \question_bank::load_question_data($question->id);
+        $record = (object)['id' => $data->id, 'qtype' => $data->qtype, 'category' => $data->category, 'name' => $data->name,
+            'status' => $data->status, 'defaultmark' => $data->defaultmark];
+        $record = $this->getDataGenerator()->get_plugin_generator('core_question')
+            ->update_question($record, 'branching', ['definition' => json_encode($definition)]);
+        return \question_bank::load_question($record->id);
+    }
+
+    /**
+     * With certainty-based marking, the page sends the certainty without the state of the stages.
+     *
+     * @dataProvider certainty_provider
+     * @param array $order what happens on the page: an answer is locked or a certainty is saved with the page
+     * @param float $expected fraction of the attempt
+     */
+    public function test_certainty(array $order, float $expected): void {
+        [$qubaid, $slot] = $this->attempt(['preferredbehaviour' => 'deferredcbm']);
+        foreach ($order as $action) {
+            if (is_string($action)) {
+                $result = $this->call('qtype_multistage_advance_stage', ['qubaid' => $qubaid, 'slot' => $slot,
+                    'action' => 'commit', 'formdata' => $this->formdata($qubaid, $slot, $action)]);
+                $this->assertFalse($result['error']);
+            } else {
+                $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+                $quba->process_action($slot, ['-certainty' => $action]);
+                \question_engine::save_questions_usage_by_activity($quba);
+            }
+            engine::reset_cache();
+        }
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        $quba->finish_all_questions();
+        $this->assertEqualsWithDelta($expected, $quba->get_question_fraction($slot), 1e-7);
+        $this->assertStringContainsString('Triage: ', $quba->get_question_attempt($slot)->get_response_summary());
+        \question_engine::save_questions_usage_by_activity($quba);
+        engine::reset_cache();
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        $quba->regrade_question($slot, true);
+        $this->assertEqualsWithDelta($expected, $quba->get_question_fraction($slot), 1e-7);
+    }
+
+    /**
+     * Answers and certainties in the order in which they are given. A certain right answer counts three times, a wrong
+     * one takes away six.
+     *
+     * @return array
+     */
+    public static function certainty_provider(): array {
+        return [
+            'certainty last' => [['45', '54000', 3], 3.0],
+            'certainty changed last' => [['45', 3, '54000', 1, 2], 2.0],
+            'certainty before the last stage' => [['45', 3, '54000'], 3.0],
+            'wrong answers' => [['1', '0', 3], -6.0],
+        ];
+    }
+
+    /**
+     * Stored state of the question.
+     *
+     * @param int $qubaid parent usage
+     * @param int $slot parent slot
+     * @return local\state
+     */
+    private function state(int $qubaid, int $slot): local\state {
+        engine::reset_cache();
+        return engine::for_attempt(
+            \question_engine::load_questions_usage_by_activity($qubaid)->get_question_attempt($slot)
+        )->state;
+    }
 }

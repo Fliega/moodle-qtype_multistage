@@ -22,6 +22,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use qtype_multistage\local\children;
+use qtype_multistage\local\plain_text;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -49,7 +50,7 @@ class search_questions extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'contextid' => new external_value(PARAM_INT, 'Context of the multistage question'),
-            'query' => new external_value(PARAM_TEXT, 'Words in the name or text', VALUE_DEFAULT, ''),
+            'query' => new external_value(PARAM_RAW, 'Words in the name or text', VALUE_DEFAULT, ''),
             'qtype' => new external_value(PARAM_PLUGIN, 'Only this question type', VALUE_DEFAULT, ''),
         ]);
     }
@@ -121,12 +122,12 @@ class search_questions extends external_api {
         foreach (array_slice($rows, 0, self::LIMIT) as $row) {
             $out[] = [
                 'id' => (int)$row->id,
-                'name' => format_string($row->name),
+                'name' => plain_text::format($row->name),
                 'qtype' => $row->qtype,
                 'qtypename' => \question_bank::get_qtype_name($row->qtype),
                 'version' => (int)$row->version,
-                'category' => format_string($row->categoryname),
-                'bank' => $contexts[$row->contextid]->get_context_name(false, true),
+                'category' => plain_text::format($row->categoryname),
+                'bank' => $contexts[$row->contextid]->get_context_name(false, true, false),
             ];
         }
         return ['questions' => $out, 'more' => count($rows) > self::LIMIT];
@@ -141,12 +142,12 @@ class search_questions extends external_api {
         return new external_single_structure([
             'questions' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'Question id'),
-                'name' => new external_value(PARAM_TEXT, 'Name'),
+                'name' => new external_value(PARAM_RAW, 'Name as plain text'),
                 'qtype' => new external_value(PARAM_PLUGIN, 'Question type'),
                 'qtypename' => new external_value(PARAM_TEXT, 'Question type name'),
                 'version' => new external_value(PARAM_INT, 'Version'),
-                'category' => new external_value(PARAM_TEXT, 'Category'),
-                'bank' => new external_value(PARAM_TEXT, 'Question bank'),
+                'category' => new external_value(PARAM_RAW, 'Category as plain text'),
+                'bank' => new external_value(PARAM_RAW, 'Question bank as plain text'),
             ])),
             'more' => new external_value(PARAM_BOOL, 'More questions match; refine the search'),
         ]);

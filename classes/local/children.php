@@ -140,7 +140,7 @@ final class children {
             $installed = \question_bank::is_qtype_installed($row->qtype);
             $out[(int)$row->id] = [
                 'id' => (int)$row->id,
-                'name' => format_string($row->name),
+                'name' => plain_text::format($row->name),
                 'qtype' => $row->qtype,
                 'qtypename' => $installed ? \question_bank::get_qtype_name($row->qtype) : $row->qtype,
                 'installed' => $installed,
@@ -165,7 +165,7 @@ final class children {
         if (!$question) {
             return get_string('errchildmissing', 'qtype_multistage', $questionid);
         }
-        $a = ['name' => format_string($question->name), 'qtype' => s($question->qtype)];
+        $a = ['name' => s(plain_text::format($question->name)), 'qtype' => s($question->qtype)];
         if (!\question_bank::is_qtype_installed($question->qtype)) {
             // Usually a third-party question type that was removed or is not installed on this site.
             return get_string('errchildtypemissing', 'qtype_multistage', $a);
@@ -199,6 +199,34 @@ final class children {
     }
 
     /**
+     * Refuse a blueprint with values the question types cannot store.
+     *
+     * @param \stdClass $blueprint blueprint
+     */
+    private static function check_blueprint(\stdClass $blueprint): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/question/type/numerical/questiontype.php');
+        $answers = array_filter((array)($blueprint->answers ?? []), 'is_object');
+        foreach ([$blueprint, ...$answers] as $part) {
+            foreach (['name', 'text', 'feedback', 'graderinfo', 'answer', 'fraction', 'tolerance'] as $field) {
+                if (!is_scalar($part->$field ?? '')) {
+                    throw new \invalid_parameter_exception('Blueprint field ' . $field . ' must be a text or a number');
+                }
+            }
+        }
+        if ($blueprint->qtype !== 'numerical') {
+            return;
+        }
+        $numbers = new \qtype_numerical_answer_processor([]);
+        foreach ($answers as $answer) {
+            $value = trim((string)($answer->answer ?? ''));
+            if (!in_array($value, ['', '*'], true) && !is_finite((float)($numbers->apply_units($value)[0] ?? NAN))) {
+                throw new \moodle_exception('errblueprintnumber', 'qtype_multistage', '', $value);
+            }
+        }
+    }
+
+    /**
      * Create a stage question from a blueprint, in the builder category of a context.
      *
      * A blueprint is plain data such as {"qtype": "numerical", "name": "Bolus", "text": "...",
@@ -213,12 +241,16 @@ final class children {
         if (!in_array($qtype, self::BLUEPRINT, true) || !\question_bank::is_qtype_installed($qtype)) {
             throw new \invalid_parameter_exception('Unsupported blueprint question type');
         }
+        if (\context::instance_by_id($contextid)->contextlevel !== CONTEXT_MODULE) {
+            throw new \invalid_parameter_exception('Questions can only be created in a question bank or an activity');
+        }
+        self::check_blueprint($blueprint);
         $category = self::category($contextid);
         $text = (string)($blueprint->text ?? '');
         $html = fn(string $t) => ['text' => $t, 'format' => FORMAT_HTML];
         $form = (object)[
             'category' => $category->id . ',' . $contextid,
-            'name' => \core_text::substr(clean_param((string)($blueprint->name ?? ''), PARAM_TEXT), 0, 255)
+            'name' => \core_text::substr(plain_text::clean((string)($blueprint->name ?? '')), 0, 255)
                 ?: get_string('newstagequestion', 'qtype_multistage'),
             'questiontext' => $html(format_text($text, FORMAT_MARKDOWN, ['noclean' => false, 'para' => false])),
             'generalfeedback' => $html((string)($blueprint->feedback ?? '')),

@@ -103,7 +103,7 @@ final class graph {
             $stage = (object)[
                 'id' => 0,
                 'key' => $key,
-                'title' => clean_param((string)($in->title ?? ''), PARAM_TEXT),
+                'title' => plain_text::clean((string)($in->title ?? '')),
                 'childquestionid' => (int)($in->childquestionid ?? 0),
                 'alwayslatest' => empty($in->alwayslatest) ? 0 : 1,
                 'intro' => (string)($in->intro ?? ''),

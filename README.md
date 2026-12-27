@@ -7,7 +7,7 @@ A question type for branching, step-by-step scenarios that are built from existi
 ![Moodle 5.1 to 5.3](https://img.shields.io/badge/Moodle-5.1%20to%205.3-f98012)
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-[Features](#features) · [Compatibility](#compatibility) · [Installation](#installation) ·
+[Features](#features) · [Compatibility](#compatibility) · [Quality](#quality) · [Installation](#installation) ·
 [JSON import](docs/json-import.md) · [Design notes](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · [Support](SUPPORT.md)
 
 ![Second stage of a quiz attempt, below the locked first stage](docs/screenshots/attempt.png)
@@ -78,10 +78,29 @@ JavaScript and grading.
 | Moodle | 5.1 to 5.3 LTS |
 | PHP | 8.2 or later, as required by the Moodle release (8.3 or later for Moodle 5.2 and 5.3) |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.11 (beta) |
+| Release | 1.0.13 (beta) |
 | Dependencies | None. The question types used as stages have to be installed. |
 
 Moodle 5.0 and earlier are not supported. Cron has to run for the daily cleanup task.
+
+## Quality
+
+| What | How much, version 1.0.13 |
+| --- | --- |
+| Unit tests | 97 tests with 371 checks, on Moodle 5.3 (PostgreSQL, MariaDB) |
+| Browser tests | 17 scenarios with 292 steps in Chrome on Moodle 5.3, with accessibility checks |
+| Grading | 3,000 random paths through 250 random questions compared with a separate calculation, 750 of them regraded |
+| Trial with realistic data | 300 students, 5 questions with all navigation and grading modes, 3,460 actions, 1,500 marks compared with marks calculated by hand; regrading, backup and two restores, copy, course reset, deletion of personal data |
+| Stages | Eleven question types of Moodle as stages of one question, answered in the browser |
+| Quiz behaviours | 207 attempts with nine behaviours, among them certainty-based marking |
+| Load | 60 students lock a stage at the same moment: median 0.6 seconds |
+| Outages | Server refuses, answers after 6 seconds or not at all, ended session, lost replies, second window, repeated requests |
+| Security | All web services called by every role, for attempts of other people, with wrong and very large values |
+
+Not tested: Firefox and Safari, screen readers, STACK and CodeRunner questions as stages, and more than 60 students who act
+at the same moment. The figures do not replace a trial on your own site. The
+[test plan](https://github.com/Fliega/moodle-qtype_multistage/blob/main/docs/TEST_PLAN.md) describes all cases, the test
+data and the measured times.
 
 ## Installation
 
@@ -132,7 +151,10 @@ Scenarios can also be imported as JSON, see [docs/json-import.md](docs/json-impo
 Students may submit the quiz at any time, also with stages left. Locked stages count with their scores. With the weighted
 methods, an unlocked answer in the active stage counts as it is. The quiz shows such a question as *Incomplete answer*; a
 question that was never answered is *Not answered*. Unlocked answers are saved two seconds after the student stops typing,
-before the page is left, and at once in the last minute of a timed quiz.
+before the page is left, and at once in the last minute of a timed quiz. If an answer cannot be saved, the page says so,
+tries again every ten seconds, and asks before it is left.
+
+An attempt can be open in several windows, but only the window with the current stage can save. The others load again.
 
 ## Web services
 
@@ -140,7 +162,7 @@ All functions are AJAX functions for logged-in users.
 
 | Function | Purpose |
 | --- | --- |
-| `qtype_multistage_advance_stage` | Saves, locks, retries or reopens a stage. Parameters: `qubaid`, `slot`, `action` (`sync`, `draft`, `commit`, `reopen`), optional `stagekey` and `formdata`. Returns the new `sequencecheck`, the `outcome`, a `message` and whether the question has ended. Only the student of an open attempt may call it. |
+| `qtype_multistage_advance_stage` | Saves, locks, retries or reopens a stage. Parameters: `qubaid`, `slot`, `action` (`sync`, `draft`, `commit`, `reopen`), optional `stagekey`, `formdata` and `rev`. `rev` is the revision of the state the page was made from; a request with another one is refused as out of date. Returns the new `sequencecheck`, the `outcome`, a `message` and whether the question has ended. Only the student of an open attempt may call it. |
 | `qtype_multistage_search_questions` | Finds stage questions. Parameters: `contextid`, optional `query` and `qtype`. Returns up to 50 latest, ready questions from the banks of the course that the user can use. |
 | `qtype_multistage_create_child` | Creates a hidden stage question. Parameters: `contextid`, `blueprint` (JSON, for multichoice, truefalse, shortanswer, numerical and essay). |
 
@@ -175,6 +197,8 @@ new stage. The dark mode of Boost is supported.
 - After a restore, locked stages of old attempts show the recorded answer summary instead of the full question.
 - Questions created in the builder are hidden in the bank. With *Show hidden questions*, they appear in the category
   *Multistage sub-questions*.
+- Moodle XML contains the stage questions only as references with their ID numbers. Questions created in the builder have
+  none, so an import on another site is refused with a message. Use backup and restore instead.
 - The editing window for a stage question is the normal question editor inside a dialogue. Some question types with heavy
   editors may need more room.
 - Regrading applies changed weights and penalties to the stored stage scores. A change to the grading of a stage question

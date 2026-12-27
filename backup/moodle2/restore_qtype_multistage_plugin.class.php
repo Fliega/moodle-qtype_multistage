@@ -199,8 +199,14 @@ class restore_qtype_multistage_plugin extends restore_qtype_plugin {
         return $response;
     }
 
-    #[\Override]
-    public static function define_plugin_decode_contents() {
+    /**
+     * Texts whose links to pages of the course have to be translated.
+     *
+     * The parent class does not know this method, so an override attribute would be an error.
+     *
+     * @return restore_decode_content[]
+     */
+    public static function define_decode_contents() {
         return [new restore_decode_content('qtype_multistage_stages', ['contextintro'], 'qtype_multistage_stage')];
     }
 
