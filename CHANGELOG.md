@@ -1,6 +1,12 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.1.0 (2026-12-27)
+
+First stable version. The code is the same as in 1.0.14.
+
+- All browser tests also run in Firefox now.
+
 ## 1.0.14 (2026-12-27)
 
 - Scenario builder: the list "Go to" of a rule shows the key of each stage after its title, so that stages with the same

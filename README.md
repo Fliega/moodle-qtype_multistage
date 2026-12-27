@@ -24,8 +24,6 @@ The question type is intended for case studies, clinical or technical triage, mu
 which one decision shapes the next. Stages run in a hidden question usage, so every question keeps its own rendering,
 JavaScript and grading.
 
-> **Status:** This is a beta release. Test it on a staging site before using it in production.
-
 ## Features
 
 ### Scenario builder
@@ -78,17 +76,17 @@ JavaScript and grading.
 | Moodle | 5.1 to 5.3 LTS |
 | PHP | 8.2 or later, as required by the Moodle release (8.3 or later for Moodle 5.2 and 5.3) |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.14 (beta) |
+| Release | 1.1.0 |
 | Dependencies | None. The question types used as stages have to be installed. |
 
 Moodle 5.0 and earlier are not supported. Cron has to run for the daily cleanup task.
 
 ## Quality
 
-| What | How much, version 1.0.14 |
+| What | How much, version 1.1.0 |
 | --- | --- |
 | Unit tests | 97 tests with 371 checks, on Moodle 5.3 (PostgreSQL, MariaDB) |
-| Browser tests | 18 scenarios with 307 steps in Chrome on Moodle 5.3, with accessibility checks |
+| Browser tests | 18 scenarios with 307 steps in Chrome and in Firefox on Moodle 5.3, with accessibility checks |
 | Grading | 3,000 random paths through 250 random questions compared with a separate calculation, 750 of them regraded |
 | Trial with realistic data | 300 students, 5 questions with all navigation and grading modes, 3,460 actions, 1,500 marks compared with marks calculated by hand; regrading, backup and two restores, copy, course reset, deletion of personal data |
 | Stages | Eleven question types of Moodle as stages of one question, answered in the browser |
@@ -97,7 +95,8 @@ Moodle 5.0 and earlier are not supported. Cron has to run for the daily cleanup 
 | Outages | Server refuses, answers after 6 seconds or not at all, ended session, lost replies, second window, repeated requests |
 | Security | All web services called by every role, for attempts of other people, with wrong and very large values |
 
-Not tested: Firefox and Safari, screen readers, STACK and CodeRunner questions as stages, and more than 60 students who act
+The code is the same as in version 1.0.14, from which the figures of the trials come.
+Not tested: Safari, screen readers, STACK and CodeRunner questions as stages, and more than 60 students who act
 at the same moment. The figures do not replace a trial on your own site. The
 [test plan](https://github.com/Fliega/moodle-qtype_multistage/blob/main/docs/TEST_PLAN.md) describes all cases, the test
 data and the measured times.
