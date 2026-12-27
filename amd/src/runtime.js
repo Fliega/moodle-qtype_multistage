@@ -157,6 +157,7 @@ class Runtime {
         if (this.form && !this.form.dataset.qmsSubmitHook) {
             // One hook per form: it saves every multistage question on the page before the page is left.
             this.form.dataset.qmsSubmitHook = '1';
+            const stay = this.rememberNavigation();
             this.form.addEventListener('submit', (e) => {
                 const pending = Runtime.instances.filter((r) => r.form === this.form && (r.dirty || r.saving)
                     && document.contains(r.root));
@@ -180,6 +181,7 @@ class Runtime {
                     delete this.form.dataset.qmsHeld;
                     waiting.resolve();
                     if (!leave) {
+                        stay();
                         return;
                     }
                     this.form.dataset.qmsFlushed = '1';
@@ -212,7 +214,33 @@ class Runtime {
     }
 
     /**
+     * Remember what the navigation of the quiz changes in the form before it leaves the page: the page to show next, the
+     * name of the button and the address.
+     *
+     * @returns {Function} puts everything back, else the next save on this page would lead to the page that was not opened
+     */
+    rememberNavigation() {
+        const page = this.form.querySelector('#followingpage');
+        const button = this.form.querySelector('input[name="next"]');
+        const number = page?.value;
+        const address = this.form.getAttribute('action');
+        return () => {
+            if (page) {
+                page.value = number;
+            }
+            if (button) {
+                button.name = 'next';
+            }
+            if (address !== null) {
+                this.form.setAttribute('action', address);
+            }
+        };
+    }
+
+    /**
      * Save the active stage without locking it. The question stays "dirty" when that was not possible.
+     *
+     * A finished question has nothing to save. After a lost reply it still needs the sequence check of the quiz.
      *
      * @returns {Promise}
      */
@@ -223,11 +251,11 @@ class Runtime {
             return this.saving.then(() => this.failed ? null : this.saveDraft());
         }
         const active = this.active();
-        if (!active || !this.dirty) {
+        if (!this.dirty) {
             return Promise.resolve();
         }
-        const formdata = serialise(active);
-        if (formdata === this.lastsent) {
+        const formdata = active ? serialise(active) : '';
+        if (active && formdata === this.lastsent) {
             this.dirty = false;
             return Promise.resolve();
         }
@@ -235,7 +263,9 @@ class Runtime {
         this.failed = false;
         const pending = new Pending('qtype_multistage/draft');
         this.status(texts.saving);
-        this.saving = advance({qubaid: this.config.qubaid, slot: this.config.slot, action: 'draft', formdata,
+        // If the reply is lost, nobody knows which answer the server has.
+        this.lastsent = null;
+        this.saving = advance({qubaid: this.config.qubaid, slot: this.config.slot, action: active ? 'draft' : 'sync', formdata,
             rev: this.config.rev})
             .then((result) => {
                 this.lastsent = formdata;
@@ -273,7 +303,7 @@ class Runtime {
      * When the page shows an older state than the server has, take over the sequence check, so the quiz accepts the page.
      *
      * @param {Object} refusal
-     * @returns {Promise<boolean>} whether the page was out of date
+     * @returns {Promise<boolean>} whether the page was out of date and can be loaded again
      */
     refresh(refusal) {
         if (refusal?.errorcode !== 'erroutofdate') {
@@ -282,7 +312,11 @@ class Runtime {
         return advance({qubaid: this.config.qubaid, slot: this.config.slot, action: 'sync'}).then((result) => {
             this.updateSequence(result.sequencecheck);
             return true;
-        }).catch(() => true);
+        }).catch(() => {
+            // Without the sequence check the quiz would refuse the page: ask again before the page is left.
+            this.dirty = true;
+            return false;
+        });
     }
 
     /**
@@ -374,7 +408,10 @@ class Runtime {
         // to lock the stage afterwards (the first visit to a question always syncs).
         let reloading = false;
         return Promise.resolve(this.saving)
-            .then(() => advance(args))
+            .then(() => {
+                this.lastsent = null;
+                return advance(args);
+            })
             .then((result) => {
                 this.updateSequence(result.sequencecheck);
                 if (action !== 'sync') {
@@ -388,10 +425,9 @@ class Runtime {
                     reloading = true;
                     return this.reload(error.message);
                 }
-                if (action === 'commit') {
-                    // The answer was not locked: it is still on the page and has to be saved before the page is left.
-                    this.dirty = true;
-                }
+                // The answer is still on the page and has to be saved before the page is left. If only the reply was lost,
+                // saving brings the sequence check up to date.
+                this.dirty = true;
                 return showError(error);
             }))
             .catch(showError)

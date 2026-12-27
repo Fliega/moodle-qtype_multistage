@@ -182,17 +182,36 @@ class qtype_multistage_question extends question_graded_automatically {
         return [];
     }
 
+    /**
+     * Whether an attempt at this version can be regraded with another one.
+     *
+     * @param question_definition $otherversion version to regrade with
+     * @return string|null reason why not
+     */
     #[\Override]
     public function validate_can_regrade_with_other_version(question_definition $otherversion): ?string {
         $message = parent::validate_can_regrade_with_other_version($otherversion);
         if ($message) {
             return $message;
         }
-        $missing = array_diff(array_keys($otherversion->graph->stages), array_keys($this->graph->stages));
+        $missing = array_diff(array_keys($this->graph->stages), array_keys($otherversion->graph->stages));
         if ($missing) {
             return get_string('regradestagesmissing', 'qtype_multistage', implode(', ', $missing));
         }
         return null;
+    }
+
+    #[\Override]
+    public function update_attempt_state_data_for_new_version(
+        question_attempt_step $oldstep,
+        question_definition $oldquestion
+    ) {
+        // The parent method asks the new version about the old one. The answer depends on the direction.
+        $message = $oldquestion->validate_can_regrade_with_other_version($this);
+        if ($message) {
+            throw new coding_exception($message);
+        }
+        return $oldstep->get_qt_data();
     }
 
     /**

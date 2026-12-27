@@ -87,14 +87,14 @@ Moodle 5.0 and earlier are not supported. Cron has to run for the daily cleanup 
 
 | What | How much, version 1.0.13 |
 | --- | --- |
-| Unit tests | 176 tests with 678 checks, on Moodle 5.3 (PostgreSQL, MariaDB) |
-| Browser tests | 8 scenarios with 126 steps in Chrome on Moodle 5.3, with accessibility checks |
+| Unit tests | 178 tests with 694 checks, on Moodle 5.3 (PostgreSQL, MariaDB) |
+| Browser tests | 12 scenarios with 213 steps in Chrome on Moodle 5.3, with accessibility checks |
 | Grading | 3,000 random paths through 250 random questions compared with a separate calculation, 750 of them regraded |
 | Trial with realistic data | 300 students, 5 questions with all navigation and grading modes, 3,460 actions, 1,500 marks compared with marks calculated by hand; regrading, backup and two restores, copy, course reset, deletion of personal data |
 | Stages | Eleven question types of Moodle as stages of one question, answered in the browser |
 | Quiz behaviours | 207 attempts with nine behaviours, among them certainty-based marking |
 | Load | 60 students lock a stage at the same moment: median 0.6 seconds |
-| Outages | Server refuses, answers after 6 seconds or not at all, ended session, second window, repeated requests |
+| Outages | Server refuses, answers after 6 seconds or not at all, ended session, lost replies, second window, repeated requests |
 | Security | All web services called by every role, for attempts of other people, with wrong and very large values |
 
 Not tested: Firefox and Safari, screen readers, STACK and CodeRunner questions as stages, and more than 60 students who act

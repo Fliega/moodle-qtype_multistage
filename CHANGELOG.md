@@ -18,6 +18,13 @@
   builder showed "&amp;" instead of "&" in names of questions.
 - Fixed: a JSON scenario with a text as the answer of a numerical question stopped with a database error. The message now
   names the answer.
+- Fixed: a new version of a question with an additional stage could not be used to regrade a quiz, and a version without a
+  stage that attempts had used stopped the regrade of the whole quiz with an error. Stages can now be added. Attempts
+  whose stage is missing keep their marks and are listed, the others are regraded.
+- Fixed: when a student stayed on the page after the warning about an unsaved answer, the next "Lock answer and continue"
+  opened the page chosen before.
+- Fixed: when the server had stored an answer, but its reply was lost, the quiz could refuse the whole page, or an earlier
+  answer that was typed again did not count.
 - Fixed: the response history showed "Saved: {$a}" until the first stage was locked.
 
 ## 1.0.12 (2026-12-25)

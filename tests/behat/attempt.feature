@@ -88,3 +88,79 @@ Feature: Students work through the stages of a multistage question
     And I press "Finish attempt ..."
     And I click on "Leave without saving" "button" in the "Not saved" "dialogue"
     And I should see "Log in"
+
+  Scenario: Who stays on the page after a warning also stays there after locking
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I should see "Triage"
+    And the multistage question is offline
+    And I set the field "Answer" to "45"
+    And I should see "Not saved: "
+    And I click on "Finish attempt ..." "link" in the "Quiz navigation" "block"
+    And I click on "Cancel" "button" in the "Not saved" "dialogue"
+    And the multistage question is online again
+    And I press "Lock answer and continue"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    Then I should see "Data recovery"
+    And I should not see "Summary of attempt"
+    And I click on "Finish attempt ..." "link" in the "Quiz navigation" "block"
+    And I should see "Summary of attempt"
+
+  Scenario: The quiz page can be saved after the reply to locking an answer was lost
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I set the field "Answer" to "45"
+    And I should see "Answer saved"
+    And the next reply to the multistage question gets lost
+    And I press "Lock answer and continue"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    And I click on "Close" "button" in the "Error" "dialogue"
+    And I press "Finish attempt ..."
+    Then I should see "Summary of attempt"
+    And I press "Return to attempt"
+    And I should see "Data recovery"
+
+  Scenario: An earlier answer that is typed again after a lost reply counts
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I set the field "Answer" to "45"
+    And I should see "Answer saved"
+    And the next reply to the multistage question gets lost
+    And I set the field "Answer" to "40"
+    And I should see "Not saved: "
+    And I set the field "Answer" to "45"
+    And I press "Finish attempt ..."
+    And I should see "Summary of attempt"
+    And I press "Submit all and finish"
+    And I click on "Submit all and finish" "button" in the "Submit all your answers and finish?" "dialogue"
+    Then I should see "3.33 out of 10.00"
+
+  Scenario: The quiz page can be saved after the reply to reopening a stage was lost
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I set the field "Answer" to "45"
+    And I press "Lock answer and continue"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    And I should see "Data recovery"
+    And the next reply to the multistage question gets lost
+    And I press "Reopen Triage"
+    And I click on "Reopen" "button" in the ".modal-dialog" "css_element"
+    And I click on "Close" "button" in the "Error" "dialogue"
+    And I press "Finish attempt ..."
+    Then I should see "Summary of attempt"
+    And I press "Return to attempt"
+    And I should not see "Data recovery"
+    # The same after the last stage, when there is no answer to type any more.
+    And I set the field "Answer" to "45"
+    And I press "Lock answer and continue"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    And I set the field with xpath "//*[@data-qms-active]//input[contains(@name, '_answer')]" to "54000"
+    And I press "Lock answer and continue"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    And I should see "You have completed all stages of this question."
+    And the next reply to the multistage question gets lost
+    And I press "Reopen Triage"
+    And I click on "Reopen" "button" in the ".modal-dialog" "css_element"
+    And I click on "Close" "button" in the "Error" "dialogue"
+    And I press "Finish attempt ..."
+    And I should see "Summary of attempt"

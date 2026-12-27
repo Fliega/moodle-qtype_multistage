@@ -469,6 +469,89 @@ final class external_test extends \externallib_advanced_testcase {
     }
 
     /**
+     * A new version may add stages. When it has lost one, its attempts are left out of the regrade of the quiz.
+     */
+    public function test_regrade_with_another_version(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/quiz/report/reportlib.php');
+        require_once($CFG->dirroot . '/mod/quiz/report/overview/report.php');
+        [$qubaid, $slot] = $this->attempt();
+        foreach (['45', '54000'] as $answer) {
+            $this->call('qtype_multistage_advance_stage', ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit',
+                'formdata' => $this->formdata($qubaid, $slot, $answer)]);
+            engine::reset_cache();
+        }
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        $quba->finish_all_questions();
+        \question_engine::save_questions_usage_by_activity($quba);
+        $this->assertEqualsWithDelta(1.0, $quba->get_question_fraction($slot), 1e-7);
+
+        // Another way through a new stage, and the first stage counts more.
+        $this->setAdminUser();
+        $question = $quba->get_question($slot);
+        $definition = json_decode($question->graph->to_json(), true);
+        $children = array_column($definition['stages'], 'childquestionid', 'key');
+        $definition['stages'][0]['transitions'][1]['penalty'] = 0.5;
+        $definition['stages'][] = ['key' => 's3', 'title' => 'Report', 'childquestionid' => $children['s2b'], 'weight' => 4,
+            'transitions' => []];
+        $definition['stages'][1]['transitions'] = [['to' => 's3', 'type' => 'fraction_lt', 'value' => '0.5']];
+        $longer = $this->new_version($question, $definition);
+        $this->assertNull($quba->validate_can_regrade_with_other_version($slot, $longer));
+        $quba->regrade_question($slot, true, null, $longer);
+        $this->assertEqualsWithDelta(1.0, $quba->get_question_fraction($slot), 1e-7);
+        $this->assertCount(2, $quba->get_question($slot)->state_from([])->history);
+
+        // The way back would lose the new stage.
+        $reason = $quba->validate_can_regrade_with_other_version($slot, $question);
+        $this->assertSame(get_string('regradestagesmissing', 'qtype_multistage', 's3'), $reason);
+        try {
+            $quba->regrade_question($slot, true, null, $question);
+            $this->fail('The regrade has to be refused.');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString($reason, $e->getMessage());
+        }
+
+        // The regrade of the quiz reports the attempt and does not stop.
+        $definition = json_decode($question->graph->to_json(), true);
+        $definition['stages'][2]['key'] = 'crash';
+        $definition['stages'][0]['transitions'][1]['to'] = 'crash';
+        $this->new_version($question, $definition);
+        $attempt = $DB->get_record('quiz_attempts', ['uniqueid' => $qubaid]);
+        $quiz = $DB->get_record('quiz', ['id' => $attempt->quiz]);
+        $report = new \quiz_overview_report();
+        $report->init(
+            'overview',
+            'quiz_overview_settings_form',
+            $quiz,
+            get_coursemodule_from_instance('quiz', $quiz->id),
+            get_course($quiz->course)
+        );
+        $this->assertSame(
+            [$slot => get_string('regradestagesmissing', 'qtype_multistage', 's2b')],
+            $report->regrade_attempt($attempt)
+        );
+        engine::reset_cache();
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        $this->assertEqualsWithDelta(1.0, $quba->get_question_fraction($slot), 1e-7);
+    }
+
+    /**
+     * Save a new version of a question.
+     *
+     * @param \qtype_multistage_question $question a version of the question
+     * @param array $definition definition of the stages
+     * @return \qtype_multistage_question
+     */
+    private function new_version(\qtype_multistage_question $question, array $definition): \qtype_multistage_question {
+        $data = \question_bank::load_question_data($question->id);
+        $record = (object)['id' => $data->id, 'qtype' => $data->qtype, 'category' => $data->category, 'name' => $data->name,
+            'status' => $data->status, 'defaultmark' => $data->defaultmark];
+        $record = $this->getDataGenerator()->get_plugin_generator('core_question')
+            ->update_question($record, 'branching', ['definition' => json_encode($definition)]);
+        return \question_bank::load_question($record->id);
+    }
+
+    /**
      * With certainty-based marking, the page sends the certainty without the state of the stages.
      *
      * @dataProvider certainty_provider

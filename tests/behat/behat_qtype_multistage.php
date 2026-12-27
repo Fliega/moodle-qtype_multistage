@@ -83,4 +83,36 @@ class behat_qtype_multistage extends behat_base {
         global $CFG;
         $this->getSession()->setCookie('MoodleSession' . $CFG->sessioncookie, null);
     }
+
+    /**
+     * The server does what it is asked, but its next answer does not reach the page.
+     *
+     * @When the next reply to the multistage question gets lost
+     */
+    public function the_next_reply_gets_lost(): void {
+        $this->execute_script(<<<'JS'
+            window.fetch = ((send) => async(...args) => {
+                const reply = await send(...args);
+                if (!String(args[0]).includes('qtype_multistage_advance_stage')) {
+                    return reply;
+                }
+                window.fetch = send;
+                // Another error would open the exception window of Moodle, and every browser test stops there.
+                const exception = {errorcode: 'servicerequireslogin', message: 'Reply lost'};
+                return new Response(JSON.stringify([{error: true, exception}]));
+            })(window.fetch);
+        JS);
+    }
+
+    /**
+     * Cut the connection of the page or bring it back.
+     *
+     * @When /^the multistage question is (?P<state>offline|online again)$/
+     * @param string $state offline or online again
+     */
+    public function the_multistage_question_is_offline(string $state): void {
+        $this->execute_script($state === 'offline'
+            ? "window.qmsSend = window.fetch; window.fetch = () => Promise.reject(new TypeError('Offline'));"
+            : 'window.fetch = window.qmsSend;');
+    }
 }

@@ -120,6 +120,14 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
 - [ ] TP-46 End the session in another tab, then type an answer. A message says that it was not saved, the page stays.
   (automatic)
 
+- [ ] TP-47 Switch off the network, type an answer, press another question in the quiz navigation and then *Cancel*. Switch
+  the network on and lock the answer. The same page shows the next stage. (automatic)
+- [ ] TP-48 Lock an answer and drop the reply of the server (in the developer tools of the browser, or with a proxy). Close
+  the message and press *Next page*. The quiz accepts the page, and stage 2 is there afterwards. The same with *Reopen*,
+  also after the last stage. (automatic)
+- [ ] TP-49 Type 45 and wait for "Answer saved", type 40 and drop the reply, type 45 again and finish. 45 counts.
+  (automatic)
+
 ## What students may see
 
 - [ ] TP-50 Look into the page source at the first stage. There is no text of a later stage, no rule and no right answer.
@@ -153,7 +161,9 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
 - [ ] TP-72 Grade the essay in "Report". The question gets the mark.
 - [ ] TP-73 Regrade without a change. No mark differs. (automatic)
 - [ ] TP-74 Change the weight of a stage from 1 to 3 and regrade. The marks follow the new weight.
-- [ ] TP-75 Rename the key of a stage that students have used and regrade. Refused, with the name of the stage. (automatic)
+- [ ] TP-75 Rename the key of a stage that students have used and regrade. Refused, with the name of the stage. The marks
+  stay, and the other questions are regraded. (automatic)
+- [ ] TP-80 Add a stage after the last one and regrade. Finished attempts keep their path. (automatic)
 - [ ] TP-76 Duplicate the quiz. The copy has 5 questions and no attempts.
 - [ ] TP-77 Back up the course with users and restore it twice. Attempts, marks and recorded answers are the same, also after
   a regrade. (automatic)
