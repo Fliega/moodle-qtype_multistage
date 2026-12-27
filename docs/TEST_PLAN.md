@@ -150,6 +150,8 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
 - [ ] TP-61 Search for a question named `Ohm & Volt` in the picker. The name shows a plain `&`. (automatic)
 - [ ] TP-68 Choose the preset "Diagnostic branching tree", save and preview the question twice, with *Option A* and with
   *Option B*. The title and the text of the second stage do not say whether the choice was right. (automatic)
+- [ ] TP-69 Choose the preset "Diagnostic branching tree" and select its first stage. The lists *Go to* show
+  "Next step (s2a)" and "Next step (s2b)". Rename the key of one of them: the lists show the new key. (automatic: the names)
 - [ ] TP-62 Make a loop, two start stages, a rule after "Always" and a pattern such as `(`. Each problem is named next to its
   field. (automatic)
 - [ ] TP-63 Import a text that is not JSON, a stage with an unknown question type, and a numerical question with the answer

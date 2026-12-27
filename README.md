@@ -78,17 +78,17 @@ JavaScript and grading.
 | Moodle | 5.1 to 5.3 LTS |
 | PHP | 8.2 or later, as required by the Moodle release (8.3 or later for Moodle 5.2 and 5.3) |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.13 (beta) |
+| Release | 1.0.14 (beta) |
 | Dependencies | None. The question types used as stages have to be installed. |
 
 Moodle 5.0 and earlier are not supported. Cron has to run for the daily cleanup task.
 
 ## Quality
 
-| What | How much, version 1.0.13 |
+| What | How much, version 1.0.14 |
 | --- | --- |
 | Unit tests | 97 tests with 371 checks, on Moodle 5.3 (PostgreSQL, MariaDB) |
-| Browser tests | 17 scenarios with 292 steps in Chrome on Moodle 5.3, with accessibility checks |
+| Browser tests | 18 scenarios with 307 steps in Chrome on Moodle 5.3, with accessibility checks |
 | Grading | 3,000 random paths through 250 random questions compared with a separate calculation, 750 of them regraded |
 | Trial with realistic data | 300 students, 5 questions with all navigation and grading modes, 3,460 actions, 1,500 marks compared with marks calculated by hand; regrading, backup and two restores, copy, course reset, deletion of personal data |
 | Stages | Eleven question types of Moodle as stages of one question, answered in the browser |

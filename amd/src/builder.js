@@ -764,7 +764,8 @@ class Builder {
                     redraw();
                 }}}, [el('option', {'value': '', text: '→ ' + str.endquestion, 'selected': !t.to})].concat(
                 this.model.stages.filter((x) => x.key !== s.key).map((x) => el('option', {'value': x.key,
-                    text: '→ ' + (x.title || x.key), 'selected': x.key === t.to}))));
+                    text: '→ ' + (x.title && x.title !== x.key ? `${x.title} (${x.key})` : x.key),
+                    'selected': x.key === t.to}))));
             const penalty = el('input', {'type': 'number', 'class': 'form-control form-control-sm qms-penalty', 'min': 0,
                 'max': 1, 'step': 0.05, 'value': t.penalty || 0, 'aria-label': str.pathpenalty, 'title': str.pathpenalty,
                 'data-qms-issue': 'rule-penalty:' + i,

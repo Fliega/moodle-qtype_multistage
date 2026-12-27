@@ -1,6 +1,11 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.14 (2026-12-27)
+
+- Scenario builder: the list "Go to" of a rule shows the key of each stage after its title, so that stages with the same
+  title can be told apart.
+
 ## 1.0.13 (2026-12-26)
 
 - Fixed: an attempt open in two windows, or a request sent twice on a bad connection, could lock the next stage empty,
