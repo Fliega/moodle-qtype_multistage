@@ -29,6 +29,9 @@
   locked question could not be used any more.
 - Fixed: when the server had stored an answer, but its reply was lost, the quiz could refuse the whole page, or an earlier
   answer that was typed again did not count.
+- Fixed: links to pages of the course in the scenario text of a stage did not work after a restore or in a copy of the
+  course. Copies made with an earlier version keep the broken links: restore them again, or correct the links in the
+  question.
 - Fixed: the response history showed "Saved: {$a}" until the first stage was locked.
 
 ## 1.0.12 (2026-12-25)

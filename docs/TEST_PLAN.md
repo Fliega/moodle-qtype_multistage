@@ -178,6 +178,8 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
 - [ ] TP-76 Duplicate the quiz. The copy has 5 questions and no attempts.
 - [ ] TP-77 Back up the course with users and restore it twice. Attempts, marks and recorded answers are the same, also after
   a regrade. (automatic)
+- [ ] TP-83 Write a link to the course page, `[runbook](https://your.site/course/view.php?id=...)`, into the scenario text of
+  a stage, back up the course and restore it as a new course. The link in the copy leads to the new course. (automatic)
 - [ ] TP-78 Reset the course with "Remove all quiz attempts". The questions still work.
 - [ ] TP-79 Export and delete the data of one student under *Data requests*. The stages are in the export, afterwards the
   attempts of this student are gone. (automatic)

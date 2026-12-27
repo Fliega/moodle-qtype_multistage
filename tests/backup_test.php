@@ -224,6 +224,22 @@ final class backup_test extends \advanced_testcase {
     }
 
     /**
+     * A link in the scenario text of a stage leads to the restored course.
+     */
+    public function test_links_in_the_text_of_a_stage_are_restored(): void {
+        global $CFG, $DB;
+        [$course, $question] = $this->course();
+        $link = fn(int $courseid): string => "Read [the runbook]($CFG->wwwroot/course/view.php?id=$courseid) first.";
+        $DB->set_field('qtype_multistage_stages', 'contextintro', $link((int)$course->id), [
+            'questionid' => $question->id, 'stagekey' => 's1',
+        ]);
+        \question_bank::notify_question_edited($question->id);
+
+        $newcourseid = $this->copy_course((int)$course->id);
+        $this->assertSame($link($newcourseid), $this->restored_question($newcourseid)->graph->stage('s1')->intro);
+    }
+
+    /**
      * A question that is not in the backup becomes a stage only if the restoring user may use it on this site.
      *
      * @dataProvider other_question_provider
