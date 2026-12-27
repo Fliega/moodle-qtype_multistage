@@ -93,7 +93,7 @@ const el = (tag, attrs = {}, children = []) => {
     return node;
 };
 
-/** @type {Object} Blueprints used by the presets. */
+/** @type {Object} Blueprints used by the presets. Students see titles and keys, so branches must not say which one was right. */
 const PRESETS = {
     linear: [
         {key: 's1', title: 'Step 1: Set up', weight: 1, question: {qtype: 'numerical', name: 'Set up',
@@ -110,11 +110,13 @@ const PRESETS = {
             text: 'Which action do you take first?', answers: [{answer: 'Option A', fraction: 1},
                 {answer: 'Option B', fraction: 0}, {answer: 'Option C', fraction: 0}]},
         transitions: [{to: 's2a', type: 'fraction_gte', value: '1'}, {to: 's2b', type: 'always'}]},
-        {key: 's2a', title: 'Follow-up on the best choice', weight: 2, optimal: 1, question: {qtype: 'shortanswer',
-            name: 'Follow-up', text: 'You chose {{s1.clean}}. What is the next step?', answers: [{answer: 'monitor', fraction: 1}]},
+        {key: 's2a', title: 'Next step', weight: 2, optimal: 1, question: {qtype: 'shortanswer',
+            name: 'Next step after the best choice', text: 'You chose {{s1.clean}}. What do you do next?',
+            answers: [{answer: 'monitor', fraction: 1}]},
         transitions: [{to: 's3', type: 'always'}]},
-        {key: 's2b', title: 'Recovery', weight: 2, question: {qtype: 'shortanswer', name: 'Recovery',
-            text: 'You chose {{s1.clean}}. How do you recover?', answers: [{answer: 'rollback', fraction: 1}]},
+        {key: 's2b', title: 'Next step', weight: 2, question: {qtype: 'shortanswer',
+            name: 'Next step after another choice', text: 'You chose {{s1.clean}}. What do you do next?',
+            answers: [{answer: 'rollback', fraction: 1}]},
         transitions: [{to: 's3', type: 'always', penalty: 0.1}]},
         {key: 's3', title: 'Reflection', weight: 1, optimal: 1, question: {qtype: 'essay', name: 'Reflection',
             text: 'Reflect on your decisions.'}, transitions: []},

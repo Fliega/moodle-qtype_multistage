@@ -158,4 +158,30 @@ class behat_qtype_multistage extends behat_base {
             return Promise.resolve(new Response(JSON.stringify([{error: true, exception}])));
         })(window.fetch);");
     }
+
+    /**
+     * Stages that students reach by different answers have the same title, text and weight, and keys such as s2a and s2b.
+     *
+     * @Then the branches of the multistage scenario look the same to students
+     */
+    public function the_branches_look_the_same_to_students(): void {
+        global $DB;
+        $definition = json_decode($this->evaluate_script("document.querySelector('textarea[name=definition]').value"), true);
+        $stages = array_column($definition['stages'], null, 'key');
+        $look = static function (string $key) use ($stages, $DB): array {
+            $stage = $stages[$key];
+            $question = $DB->get_record('question', ['id' => $stage['childquestionid']], 'qtype, questiontext', MUST_EXIST);
+            $name = preg_replace('/(?<=\d)[a-z]$/', '', $key);
+            return [$name, $stage['title'], $stage['intro'], $stage['weight'], $question->qtype, $question->questiontext];
+        };
+        foreach ($stages as $stage) {
+            $looks = array_map($look, array_unique(array_filter(array_column($stage['transitions'], 'to'))));
+            if (count(array_unique($looks, SORT_REGULAR)) > 1) {
+                throw new \Behat\Mink\Exception\ExpectationException(
+                    'Students can tell the branches after "' . $stage['title'] . '" apart: ' . json_encode($looks),
+                    $this->getSession()
+                );
+            }
+        }
+    }
 }

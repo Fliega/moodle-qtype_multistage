@@ -32,6 +32,10 @@
 - Fixed: links to pages of the course in the scenario text of a stage did not work after a restore or in a copy of the
   course. Copies made with an earlier version keep the broken links: restore them again, or correct the links in the
   question.
+- Fixed: in the preset "Diagnostic branching tree", the titles "Follow-up on the best choice" and "Recovery" told students
+  whether their first choice was right, also when marks and feedback were hidden. Both stages now have the same title and
+  text; the names of their questions, which only teachers see, tell them apart. Existing questions are not changed: if one
+  was made from this preset, please check the titles of its stages.
 - Fixed: the response history showed "Saved: {$a}" until the first stage was locked.
 
 ## 1.0.12 (2026-12-25)
