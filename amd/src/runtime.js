@@ -182,6 +182,8 @@ class Runtime {
                     waiting.resolve();
                     if (!leave) {
                         stay();
+                        // A question that wanted to load the page again has switched off its buttons.
+                        Runtime.instances.filter((r) => r.form === this.form && !r.busy).forEach((r) => r.enableButtons(true));
                         return;
                     }
                     this.form.dataset.qmsFlushed = '1';
@@ -291,12 +293,33 @@ class Runtime {
         if (REFUSED.includes(error?.errorcode)) {
             return this.refresh(error).then(() => this.status(error.message));
         }
+        this.retryLater(error);
+        return this.status(texts.draftfailed + ': ' + error.message);
+    }
+
+    /**
+     * Keep an answer that did not reach the server and send it again after a while. When the time of the quiz ends, the
+     * page is sent without a chance to save it.
+     *
+     * @param {Error|Object} error the reason; after a refusal or an ended session another try is no use
+     */
+    retryLater(error) {
         this.dirty = true;
         window.clearTimeout(this.timer);
-        if (!sessionEnded(error)) {
+        if (!sessionEnded(error) && !REFUSED.includes(error?.errorcode)) {
             this.timer = window.setTimeout(() => this.saveDraft(), RETRY_DELAY);
         }
-        return this.status(texts.draftfailed + ': ' + error.message);
+    }
+
+    /**
+     * Let the student use the buttons of the stages, or not.
+     *
+     * @param {boolean} enabled
+     */
+    enableButtons(enabled) {
+        this.root.querySelectorAll('[data-action^="qms-"]').forEach((button) => {
+            button.disabled = !enabled;
+        });
     }
 
     /**
@@ -399,9 +422,7 @@ class Runtime {
         this.dirty = false;
         const pending = new Pending('qtype_multistage/' + action);
         this.root.setAttribute('aria-busy', 'true');
-        this.root.querySelectorAll('[data-action^="qms-"]').forEach((button) => {
-            button.disabled = true;
-        });
+        this.enableButtons(false);
         const args = Object.assign({qubaid: this.config.qubaid, slot: this.config.slot, action, stagekey: '', formdata: '',
             rev: this.config.rev}, extra);
         // Only a reload may leave the buttons disabled. A sync stays on the page, so the student must be able
@@ -427,15 +448,13 @@ class Runtime {
                 }
                 // The answer is still on the page and has to be saved before the page is left. If only the reply was lost,
                 // saving brings the sequence check up to date.
-                this.dirty = true;
+                this.retryLater(error);
                 return showError(error);
             }))
             .catch(showError)
             .finally(() => {
                 if (!reloading) {
-                    this.root.querySelectorAll('[data-action^="qms-"]').forEach((button) => {
-                        button.disabled = false;
-                    });
+                    this.enableButtons(true);
                 }
                 this.busy = false;
                 this.root.removeAttribute('aria-busy');

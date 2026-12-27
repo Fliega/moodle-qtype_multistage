@@ -211,7 +211,35 @@ class qtype_multistage_question extends question_graded_automatically {
         if ($message) {
             throw new coding_exception($message);
         }
-        return $oldstep->get_qt_data();
+        $data = $oldstep->get_qt_data();
+        if ($this->graph->initial_key() !== $oldquestion->graph->initial_key() && $oldquestion->is_untouched($oldstep)) {
+            // Created in advance and never opened: the student begins with the start stage of this version.
+            unset($data[state::VAR]);
+            $data[state::START_VAR] = engine::start($this)->encode();
+        }
+        return $data;
+    }
+
+    /**
+     * Whether nothing has happened in an attempt at this version since it was created.
+     *
+     * A regrade passes the first step only. Later steps, and the usage that is made when the stage is shown for the first
+     * time, are in the database. In case of doubt the attempt counts as begun, so no answer is lost.
+     *
+     * @param question_attempt_step $firststep first step of the attempt
+     * @return bool
+     */
+    private function is_untouched(question_attempt_step $firststep): bool {
+        global $DB;
+        $stored = state::find($firststep->get_qt_data());
+        $state = state::decode($stored);
+        // An attempt that builds on the last one starts with its stages. A later state may not be in the database yet.
+        if (!$state->active || $state->history || $state->shadow || $this->laststate !== $stored || !$firststep->get_id()) {
+            return false;
+        }
+        $attemptid = $DB->get_field('question_attempt_steps', 'questionattemptid', ['id' => $firststep->get_id()]);
+        return $attemptid && $DB->count_records('question_attempt_steps', ['questionattemptid' => $attemptid]) === 1
+            && !$DB->record_exists('qtype_multistage_shadows', ['questionattemptid' => $attemptid]);
     }
 
     /**

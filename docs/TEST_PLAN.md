@@ -128,6 +128,11 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
 - [ ] TP-49 Type 45 and wait for "Answer saved", type 40 and drop the reply, type 45 again and finish. 45 counts.
   (automatic)
 
+- [ ] TP-55 Type an answer, switch off the network and lock it. Close the message and switch the network on. "Answer saved"
+  appears within ten seconds. With a time limit, the answer counts when the time ends. (automatic in part)
+- [ ] TP-56 Put two multistage questions on one page. Type an answer in the second, end the session in another tab, then
+  lock the first. Press *Cancel* in the warning. The buttons of both questions can still be used. (automatic)
+
 ## What students may see
 
 - [ ] TP-50 Look into the page source at the first stage. There is no text of a later stage, no rule and no right answer.
@@ -164,6 +169,12 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
 - [ ] TP-75 Rename the key of a stage that students have used and regrade. Refused, with the name of the stage. The marks
   stay, and the other questions are regraded. (automatic)
 - [ ] TP-80 Add a stage after the last one and regrade. Finished attempts keep their path. (automatic)
+- [ ] TP-81 In Moodle 5.3, set *Pre-create attempts period* to one hour in the quiz settings of the site and choose
+  *Pre-create attempts* in a quiz that opens in 30 minutes. Run the scheduled task "Pre-create attempts". Put a new stage
+  in front of the first one and let the quiz open. The students begin with the new stage. (automatic in part)
+- [ ] TP-82 Preview a quiz with two pages and look at the first page only. Put a new stage in front in both questions and
+  continue the preview. The first question stays where it was, the second one begins with the new stage. (automatic in
+  part)
 - [ ] TP-76 Duplicate the quiz. The copy has 5 questions and no attempts.
 - [ ] TP-77 Back up the course with users and restore it twice. Attempts, marks and recorded answers are the same, also after
   a regrade. (automatic)

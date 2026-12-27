@@ -112,7 +112,50 @@ class behat_qtype_multistage extends behat_base {
      */
     public function the_multistage_question_is_offline(string $state): void {
         $this->execute_script($state === 'offline'
-            ? "window.qmsSend = window.fetch; window.fetch = () => Promise.reject(new TypeError('Offline'));"
+            ? "window.qmsSend = window.fetch;
+                window.fetch = (...args) => String(args[0]).includes('qtype_multistage_advance_stage')
+                    ? Promise.reject(new TypeError('Offline')) : window.qmsSend(...args);"
             : 'window.fetch = window.qmsSend;');
+    }
+
+    /**
+     * Lock the answer while the server cannot be reached, close the message and bring the connection back.
+     *
+     * The page closes the message itself, because every browser test stops at an open exception window of Moodle.
+     *
+     * @When I lock the multistage answer while the server is out of reach
+     */
+    public function i_lock_the_answer_while_the_server_is_out_of_reach(): void {
+        $this->the_multistage_question_is_offline('offline');
+        $this->execute_script(<<<'JS'
+            const timer = window.setInterval(() => {
+                const close = document.querySelector('.moodle-dialogue-exception .closebutton');
+                if (close) {
+                    window.clearInterval(timer);
+                    window.fetch = window.qmsSend;
+                    close.click();
+                    document.querySelectorAll('.moodle-dialogue-exception').forEach((node) => node.remove());
+                }
+            }, 5);
+        JS);
+        $this->execute('behat_general::i_click_on', ['Lock answer and continue', 'button']);
+        $this->execute('behat_general::i_click_on_in_the', ['Lock answer and continue', 'button', '.modal-dialog', 'css_element']);
+    }
+
+    /**
+     * Refuse the drafts of one question, while the server takes everything else.
+     *
+     * @When the multistage question in slot :slot cannot be saved
+     * @param int $slot slot
+     */
+    public function the_question_in_slot_cannot_be_saved(int $slot): void {
+        $this->execute_script("window.fetch = ((send) => (...args) => {
+            const calls = String(args[0]).includes('qtype_multistage_advance_stage') ? JSON.parse(args[1].body) : [];
+            if (!calls.some((call) => call.args.slot === {$slot})) {
+                return send(...args);
+            }
+            const exception = {errorcode: 'servicerequireslogin', message: 'Refused'};
+            return Promise.resolve(new Response(JSON.stringify([{error: true, exception}])));
+        })(window.fetch);");
     }
 }

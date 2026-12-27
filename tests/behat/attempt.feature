@@ -164,3 +164,34 @@ Feature: Students work through the stages of a multistage question
     And I click on "Close" "button" in the "Error" "dialogue"
     And I press "Finish attempt ..."
     And I should see "Summary of attempt"
+
+  Scenario: An answer is saved by itself after it could not be locked
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I set the field "Answer" to "45"
+    And I lock the multistage answer while the server is out of reach
+    And I should not see "Answer saved"
+    And I wait "11" seconds
+    Then I should see "Answer saved"
+
+  Scenario: Every question on the page can be used after the student stays for one that is not saved
+    Given the following "activities" exist:
+      | activity | name         | course | preferredbehaviour | grade | questionsperpage |
+      | quiz     | Double drill | DB1    | deferredfeedback   | 10    | 0                |
+    And the multistage sample question is in quiz "Double drill"
+    And the multistage sample question is in quiz "Double drill"
+    When I am on the "Double drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And the multistage question in slot "2" cannot be saved
+    And I set the field with xpath "(//*[@data-qms-active])[2]//input[contains(@name, '_answer')]" to "40"
+    And I set the field with xpath "(//*[@data-qms-active])[1]//input[contains(@name, '_answer')]" to "45"
+    And I click on "(//button[@data-action='qms-commit'])[1]" "xpath_element"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    And I click on "Cancel" "button" in the "Not saved" "dialogue"
+    Then the "(//button[@data-action='qms-commit'])[1]" "xpath_element" should be enabled
+    And the "(//button[@data-action='qms-commit'])[2]" "xpath_element" should be enabled
+    # The first question is locked already: its button loads the page with the next stage.
+    And I click on "(//button[@data-action='qms-commit'])[1]" "xpath_element"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    And I click on "Leave without saving" "button" in the "Not saved" "dialogue"
+    And I should see "Data recovery"

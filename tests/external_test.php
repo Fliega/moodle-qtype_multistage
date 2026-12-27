@@ -536,6 +536,85 @@ final class external_test extends \externallib_advanced_testcase {
     }
 
     /**
+     * An attempt that nobody has opened begins with the start stage of the new version, any other one keeps its place.
+     *
+     * Moodle creates attempts in advance and moves them to the newest version when the student starts.
+     *
+     * @dataProvider start_stage_provider
+     * @param string $progress what has happened in the attempt
+     * @param string|null $expected key of the active stage after the regrade, null when the question has ended
+     */
+    public function test_regrade_with_another_start_stage(string $progress, ?string $expected): void {
+        global $DB;
+        [$qubaid, $slot] = $this->attempt();
+        $answers = ['locked' => ['45'], 'unsaved' => [], 'ended' => ['45', '54000']][$progress] ?? [];
+        if ($progress === 'viewed') {
+            // The page was shown, but its first request has not arrived.
+            \question_engine::load_questions_usage_by_activity($qubaid)
+                ->render_question($slot, new \question_display_options());
+        } else if ($progress === 'opened' || $progress === 'draft') {
+            $this->call('qtype_multistage_advance_stage', ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'draft',
+                'formdata' => $this->formdata($qubaid, $slot, $progress === 'draft' ? '45' : '')]);
+        }
+        foreach ($answers as $answer) {
+            $this->call('qtype_multistage_advance_stage', ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit',
+                'formdata' => $this->formdata($qubaid, $slot, $answer)]);
+            engine::reset_cache();
+        }
+        engine::reset_cache();
+        $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+        if ($progress === 'unsaved') {
+            // Progress that is not in the database yet.
+            $engine = engine::for_attempt($quba->get_question_attempt($slot));
+            $engine->commit([$engine->ensure()->get_field_prefix((int)$engine->state->active->slot) . 'answer' => '45']);
+            $quba->process_action($slot, [local\state::VAR => $engine->state->encode()]);
+        }
+        $before = $quba->get_question($slot)->state_from($quba->get_question_attempt($slot)->get_last_qt_data());
+
+        $this->setAdminUser();
+        $question = $quba->get_question($slot);
+        $definition = json_decode($question->graph->to_json(), true);
+        $definition['stages'][0]['initial'] = 0;
+        array_unshift($definition['stages'], ['key' => 'intro', 'title' => 'Briefing', 'initial' => 1, 'weight' => 1,
+            'childquestionid' => $definition['stages'][2]['childquestionid'],
+            'transitions' => [['to' => 's1', 'type' => 'always']]]);
+        $longer = $this->new_version($question, $definition);
+        $this->assertNull($quba->validate_can_regrade_with_other_version($slot, $longer));
+        $quba->regrade_question($slot, false, null, $longer);
+        \question_engine::save_questions_usage_by_activity($quba);
+
+        engine::reset_cache();
+        $state = $this->state($qubaid, $slot);
+        $this->assertSame($expected, $state->active->key ?? null);
+        if ($expected === 'intro') {
+            $html = \question_engine::load_questions_usage_by_activity($qubaid)
+                ->render_question($slot, new \question_display_options());
+            $this->assertStringContainsString('Briefing', $html);
+            $this->assertSame(1, $DB->count_records('question_attempt_steps', ['questionattemptid' =>
+                $quba->get_question_attempt($slot)->get_database_id()]));
+        } else {
+            $this->assertEquals($before, $state);
+        }
+    }
+
+    /**
+     * Attempts for {@see test_regrade_with_another_start_stage()}.
+     *
+     * @return array
+     */
+    public static function start_stage_provider(): array {
+        return [
+            'created in advance' => ['new', 'intro'],
+            'page shown' => ['viewed', 's1'],
+            'opened' => ['opened', 's1'],
+            'answer saved' => ['draft', 's1'],
+            'first stage locked' => ['locked', 's2'],
+            'first stage locked, not in the database' => ['unsaved', 's2'],
+            'ended' => ['ended', null],
+        ];
+    }
+
+    /**
      * Save a new version of a question.
      *
      * @param \qtype_multistage_question $question a version of the question

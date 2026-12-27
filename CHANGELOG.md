@@ -20,9 +20,13 @@
   names the answer.
 - Fixed: a new version of a question with an additional stage could not be used to regrade a quiz, and a version without a
   stage that attempts had used stopped the regrade of the whole quiz with an error. Stages can now be added. Attempts
-  whose stage is missing keep their marks and are listed, the others are regraded.
+  whose stage is missing keep their marks and are listed, the others are regraded. Attempts that Moodle 5.3 created in
+  advance and nobody has opened begin with the start stage of the new version.
 - Fixed: when a student stayed on the page after the warning about an unsaved answer, the next "Lock answer and continue"
   opened the page chosen before.
+- Fixed: an answer that could not be locked was not sent again by itself, and was lost when the time of the quiz ended.
+- Fixed: when a student locked a question and stayed on the page because another one was not saved, the buttons of the
+  locked question could not be used any more.
 - Fixed: when the server had stored an answer, but its reply was lost, the quiz could refuse the whole page, or an earlier
   answer that was typed again did not count.
 - Fixed: the response history showed "Saved: {$a}" until the first stage was locked.
