@@ -50,6 +50,12 @@ class qtype_multistage_question extends question_graded_automatically {
     /** @var graph stages and rules */
     public $graph;
 
+    /** @var string|null state of the latest step that had one, as far as this request has seen it */
+    private $laststate = null;
+
+    /** @var int first step of the attempt in the database, 0 while it is not stored */
+    private $firststepid = 0;
+
     #[\Override]
     public function make_behaviour(question_attempt $qa, $preferredbehaviour) {
         // Stages give their own feedback, so the parent always uses deferred feedback (or CBM when the quiz asks for it).
@@ -61,6 +67,13 @@ class qtype_multistage_question extends question_graded_automatically {
     public function start_attempt(question_attempt_step $step, $variant) {
         $state = engine::start($this);
         $step->set_qt_var(state::START_VAR, $state->encode());
+        $this->apply_attempt_state($step);
+    }
+
+    #[\Override]
+    public function apply_attempt_state(question_attempt_step $step) {
+        $this->laststate = state::find($step->get_qt_data());
+        $this->firststepid = (int)$step->get_id();
     }
 
     #[\Override]
@@ -77,11 +90,35 @@ class qtype_multistage_question extends question_graded_automatically {
     /**
      * State stored in a response.
      *
+     * With certainty-based marking, a step can contain the certainty only. The state of the step before still counts.
+     *
      * @param array $response response
      * @return state
      */
     public function state_from(array $response): state {
-        return state::decode(state::find($response));
+        return state::decode(state::find($response) ?? $this->last_state());
+    }
+
+    /**
+     * Latest state of this attempt.
+     *
+     * @return string|null
+     */
+    private function last_state(): ?string {
+        global $DB;
+        if ($this->firststepid) {
+            $sql = "SELECT d.value
+                      FROM {question_attempt_steps} f
+                      JOIN {question_attempt_steps} s ON s.questionattemptid = f.questionattemptid
+                      JOIN {question_attempt_step_data} d ON d.attemptstepid = s.id
+                     WHERE f.id = :step AND d.name = :name
+                  ORDER BY s.sequencenumber DESC";
+            $stored = $DB->get_field_sql($sql, ['step' => $this->firststepid, 'name' => state::VAR], IGNORE_MULTIPLE);
+            if ($stored !== false) {
+                return $stored;
+            }
+        }
+        return $this->laststate;
     }
 
     #[\Override]
@@ -91,7 +128,8 @@ class qtype_multistage_question extends question_graded_automatically {
         foreach ($state->history as $entry) {
             $parts[] = $entry->title . ': ' . $entry->clean;
         }
-        return $parts ? implode('; ', $parts) : null;
+        // The response history has no text for null, it would show a raw placeholder.
+        return $parts ? implode('; ', $parts) : '-';
     }
 
     #[\Override]
@@ -117,7 +155,9 @@ class qtype_multistage_question extends question_graded_automatically {
     public function is_same_response(array $prevresponse, array $newresponse) {
         // A form submission never carries the state, so it never changes anything.
         $new = state::find($newresponse);
-        return $new === null || state::find($prevresponse) === $new;
+        $old = state::find($prevresponse);
+        $this->laststate = $new ?? $old ?? $this->laststate;
+        return $new === null || $old === $new;
     }
 
     #[\Override]

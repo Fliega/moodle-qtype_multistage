@@ -27,6 +27,7 @@ use qtype_multistage\local\access;
 use qtype_multistage\local\engine;
 use qtype_multistage\local\grader;
 use qtype_multistage\local\piping;
+use qtype_multistage\local\plain_text;
 
 /**
  * Shows the timeline, the locked stages and the active stage of a multistage question.
@@ -164,6 +165,7 @@ class qtype_multistage_renderer extends qtype_renderer {
                 'qubaid' => $context['qubaid'],
                 'slot' => $context['slot'],
                 'needsync' => $engine->changed,
+                'rev' => $state->rev,
             ]]);
         }
         return $html;
@@ -176,7 +178,7 @@ class qtype_multistage_renderer extends qtype_renderer {
      * @return string
      */
     private function title(string $title): string {
-        return format_string($title, true, ['escape' => false]);
+        return plain_text::format($title);
     }
 
     /**

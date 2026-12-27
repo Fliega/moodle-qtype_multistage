@@ -47,3 +47,14 @@ Feature: Teachers build multistage questions
       | Question text | Nothing yet.   |
     And I press "id_submitbutton"
     Then I should see "Choose or create a question for this stage."
+
+  Scenario: The form stays open when the session has ended
+    When I am on the "Net bank" "core_question > question bank" page logged in as "teacher1"
+    And I press "Create a new question ..."
+    And I set the field "item_qtype_multistage" to "1"
+    And I click on "Add" "button" in the "Choose a question type to add" "dialogue"
+    And I set the field "Question name" to "Subnet planning"
+    And the session behind the multistage question ends
+    And I press "Choose from bank"
+    Then I should see "The session has been logged out or has expired."
+    And the field "Question name" matches value "Subnet planning"

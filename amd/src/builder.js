@@ -26,7 +26,6 @@
 
 /* eslint-disable complexity, no-nested-ternary, promise/no-nesting */
 
-import Ajax from 'core/ajax';
 import Config from 'core/config';
 import Modal from 'core/modal';
 import ModalSaveCancel from 'core/modal_save_cancel';
@@ -35,6 +34,7 @@ import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import {getStrings} from 'core/str';
+import {request, showError} from 'qtype_multistage/request';
 
 /** @type {string[]} Language strings used by the builder. */
 const STRINGS = [
@@ -58,15 +58,6 @@ const STRINGS = [
 
 /** @type {RegExp} Names teachers may give to stages and variables. */
 const NAME = /^[a-z][a-z0-9_]{0,39}$/;
-
-/**
- * Call a web service with a native promise (core/ajax returns jQuery promises).
- *
- * @param {string} methodname function
- * @param {Object} args arguments
- * @returns {Promise<Object>}
- */
-const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
 
 /**
  * Create an element.
@@ -1310,7 +1301,7 @@ class Builder {
         let modal = null;
         const load = () => {
             const pending = new Pending('qtype_multistage/search');
-            call('qtype_multistage_search_questions', {contextid: this.config.contextid, query: search.value, qtype: ''})
+            request('qtype_multistage_search_questions', {contextid: this.config.contextid, query: search.value, qtype: ''})
                 .then((data) => {
                     results.replaceChildren(...data.questions.map((q) => el('button', {'type': 'button',
                         'class': 'list-group-item list-group-item-action', 'on': {click: () => {
@@ -1337,7 +1328,7 @@ class Builder {
                     }
                     return null;
                 })
-                .catch(Notification.exception)
+                .catch(showError)
                 .finally(() => pending.resolve());
         };
         search.addEventListener('input', () => {
@@ -1409,7 +1400,7 @@ class Builder {
         addToast(this.str.creatingquestions);
         const jobs = stages.map((b) => {
             if (b.question && !b.childquestionid) {
-                return call('qtype_multistage_create_child', {contextid: this.config.contextid,
+                return request('qtype_multistage_create_child', {contextid: this.config.contextid,
                     blueprint: JSON.stringify(b.question)}).then((q) => {
                     b.childquestionid = q.id;
                     b.child = {id: q.id, name: q.name, qtype: q.qtype, qtypename: q.qtypename, version: 1, own: true,
@@ -1448,7 +1439,7 @@ class Builder {
         const go = () => this.loadBlueprint(JSON.parse(JSON.stringify(PRESETS[name])).map((b) => Object.assign({initial: 0}, b,
             {initial: b.key === 's1' ? 1 : 0})), true)
             .then(() => addToast(this.str.presetdone))
-            .catch(Notification.exception);
+            .catch(showError);
         if (this.model.stages.some((s) => s.childquestionid)) {
             Notification.saveCancelPromise(this.str.presets, this.str.presetconfirm, this.str.presets).then(go).catch(() => null);
         } else {
@@ -1457,7 +1448,7 @@ class Builder {
     }
 
     /**
-     * Paste a JSON blueprint, for example one written with an AI assistant.
+     * Paste a JSON blueprint.
      */
     importDialog() {
         const area = el('textarea', {'class': 'form-control font-monospace', 'rows': 14, 'aria-label': this.str.importjson});
@@ -1481,7 +1472,7 @@ class Builder {
                 }
                 this.loadBlueprint(stages.slice(0, this.config.maxstages), true)
                     .then(() => addToast(this.str.importdone))
-                    .catch(Notification.exception);
+                    .catch(showError);
             });
             return modal;
         }).catch(Notification.exception);

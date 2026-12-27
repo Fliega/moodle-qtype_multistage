@@ -35,6 +35,7 @@ use qtype_multistage\local\state;
  * @covers     \qtype_multistage\local\graph
  * @covers     \qtype_multistage\local\grader
  * @covers     \qtype_multistage\local\state
+ * @covers     \qtype_multistage\local\plain_text
  */
 final class local_test extends \basic_testcase {
     /**
@@ -54,6 +55,7 @@ final class local_test extends \basic_testcase {
             'functions' => ['round(max(1, 2.345, 2), 1)', [], 2.3],
             'if' => ["if(x > 1, 'big', 'small')", ['x' => 5], 'big'],
             'numbers from text' => ["num('4,000 U') + 1", [], 4001.0],
+            'too large for a number' => ["num('1e999') + 1", [], 1.0],
             'contains' => ["contains(s1.clean, 'aspirin')", ['s1.clean' => 'Administer Aspirin'], true],
         ];
     }
@@ -84,6 +86,51 @@ final class local_test extends \basic_testcase {
         }
         $this->expectException(expression_error::class);
         expression::evaluate('1 / 0', []);
+    }
+
+    /**
+     * Results that are no finite number are refused, because they cannot be stored with the attempt.
+     *
+     * @dataProvider infinite_provider
+     * @param string $source expression
+     */
+    public function test_infinite_results(string $source): void {
+        $this->expectException(expression_error::class);
+        expression::evaluate($source, ['x' => '1e300']);
+    }
+
+    /**
+     * Expressions whose result is infinite or undefined for x = 1e300.
+     *
+     * @return array
+     */
+    public static function infinite_provider(): array {
+        return [['x * x'], ['-(x * x)'], ['1e999'], ['x * x - x * x'], ['x * 1e10 + 1'], ['pow(x, 2)']];
+    }
+
+    /**
+     * A state that cannot be written is an error. An empty state would erase the stages of the student.
+     */
+    public function test_state_that_cannot_be_stored(): void {
+        $state = new state();
+        $state->vars = ['dose' => INF];
+        $this->expectException(\JsonException::class);
+        $state->encode();
+    }
+
+    /**
+     * Titles keep signs such as "<", but no tags.
+     */
+    public function test_titles_with_signs(): void {
+        $titles = ['Dose for n<30 & "A"', 'p<0.05', 'pH < 7', 'x<y <b>bold</b>'];
+        $graph = graph::from_json(json_encode(['stages' => array_map(
+            fn(int $i): array => ['key' => 's' . $i, 'title' => $titles[$i]],
+            array_keys($titles)
+        )]));
+        $this->assertSame(
+            ['Dose for n<30 & "A"', 'p<0.05', 'pH < 7', 'x<y bold'],
+            array_column(array_values($graph->stages), 'title')
+        );
     }
 
     /**

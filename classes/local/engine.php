@@ -333,7 +333,7 @@ final class engine {
     public static function load_child(int $questionid, \stdClass $stage): \question_definition {
         global $DB;
         $qtype = $DB->get_field('question', 'qtype', ['id' => $questionid]);
-        $a = ['stage' => format_string($stage->title), 'qtype' => s((string)$qtype)];
+        $a = ['stage' => s(plain_text::format($stage->title)), 'qtype' => s((string)$qtype)];
         if (!$qtype) {
             throw new \moodle_exception('errstagequestionmissing', 'qtype_multistage', '', $a);
         }

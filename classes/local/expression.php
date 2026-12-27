@@ -297,12 +297,23 @@ final class expression {
     }
 
     /**
-     * Number value of anything.
+     * Number value of anything. A number too large to calculate with, such as 1e999, counts as no number.
      *
      * @param mixed $value value
      * @return float
      */
     public static function to_number($value): float {
+        $number = self::parse_number($value);
+        return is_finite($number) ? $number : 0.0;
+    }
+
+    /**
+     * Number in a value.
+     *
+     * @param mixed $value value
+     * @return float
+     */
+    private static function parse_number($value): float {
         if (is_bool($value)) {
             return $value ? 1.0 : 0.0;
         }
@@ -336,13 +347,28 @@ final class expression {
     }
 
     /**
-     * Evaluate a node.
+     * Evaluate a node. A result that is not a finite number is refused: it could not be stored with the attempt.
      *
      * @param array $node AST node
      * @param array $vars variables
      * @return float|string|bool
      */
     private function run(array $node, array $vars) {
+        $value = $this->run_node($node, $vars);
+        if (is_float($value) && !is_finite($value)) {
+            throw new expression_error('exprrange');
+        }
+        return $value;
+    }
+
+    /**
+     * Evaluate a node without looking at the result.
+     *
+     * @param array $node AST node
+     * @param array $vars variables
+     * @return float|string|bool
+     */
+    private function run_node(array $node, array $vars) {
         switch ($node[0]) {
             case 'lit':
                 return $node[1];

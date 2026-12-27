@@ -60,3 +60,31 @@ Feature: Students work through the stages of a multistage question
     And I set the field "Answer" to "45"
     And I press "Finish attempt ..."
     Then I should see "Summary of attempt"
+
+  Scenario: A page that is out of date does not lock the next stage
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I should see "Triage"
+    And the stage of "student1" is locked with "45" in another window
+    And I set the field "Answer" to "40"
+    And I should see "This question was changed in the meantime"
+    And I should not see "Answer saved"
+    And I press "Lock answer and continue"
+    And I click on "Lock answer and continue" "button" in the ".modal-dialog" "css_element"
+    Then I should see "Data recovery"
+    And I should not see "You have completed all stages of this question."
+
+  Scenario: An answer that cannot be saved is not lost without a warning
+    When I am on the "Outage drill" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I should see "Triage"
+    And the session behind the multistage question ends
+    And I set the field "Answer" to "45"
+    And I should see "Not saved: "
+    And I press "Finish attempt ..."
+    Then I should see "It is lost if you leave this page."
+    And I click on "Cancel" "button" in the "Not saved" "dialogue"
+    And the field "Answer" matches value "45"
+    And I press "Finish attempt ..."
+    And I click on "Leave without saving" "button" in the "Not saved" "dialogue"
+    And I should see "Log in"

@@ -78,7 +78,7 @@ class create_child extends external_api {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'id' => new external_value(PARAM_INT, 'New question id'),
-            'name' => new external_value(PARAM_TEXT, 'Name'),
+            'name' => new external_value(PARAM_RAW, 'Name as plain text'),
             'qtype' => new external_value(PARAM_PLUGIN, 'Question type'),
             'qtypename' => new external_value(PARAM_TEXT, 'Question type name'),
         ]);

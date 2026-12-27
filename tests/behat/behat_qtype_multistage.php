@@ -54,4 +54,33 @@ class behat_qtype_multistage extends behat_base {
         quiz_add_quiz_question($question->id, $quiz, 0, 10);
         \mod_quiz\quiz_settings::create((int)$quiz->id)->get_grade_calculator()->recompute_quiz_sumgrades();
     }
+
+    /**
+     * Lock the stage a student works on, as a second window does, while the page stays open.
+     *
+     * @When the stage of :username is locked with :answer in another window
+     * @param string $username user name
+     * @param string $answer answer
+     */
+    public function the_stage_is_locked_in_another_window(string $username, string $answer): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/questionlib.php');
+        $attempts = $DB->get_records('quiz_attempts', ['userid' => $this->get_user_id_by_identifier($username)], 'id DESC');
+        $quba = question_engine::load_questions_usage_by_activity(reset($attempts)->uniqueid);
+        $engine = \qtype_multistage\local\engine::for_attempt($quba->get_question_attempt(1));
+        $prefix = $engine->ensure()->get_field_prefix((int)$engine->state->active->slot);
+        $engine->commit([$prefix . 'answer' => $answer]);
+        $quba->process_action(1, [\qtype_multistage\local\state::VAR => $engine->state->encode()]);
+        question_engine::save_questions_usage_by_activity($quba);
+    }
+
+    /**
+     * End the session of the person, as a timeout does, while the page stays open.
+     *
+     * @When the session behind the multistage question ends
+     */
+    public function the_session_behind_the_multistage_question_ends(): void {
+        global $CFG;
+        $this->getSession()->setCookie('MoodleSession' . $CFG->sessioncookie, null);
+    }
 }

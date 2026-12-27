@@ -24,22 +24,34 @@
 
 /* eslint-disable promise/no-nesting */
 
-import Ajax from 'core/ajax';
+import ModalEvents from 'core/modal_events';
+import ModalSaveCancel from 'core/modal_save_cancel';
 import Notification from 'core/notification';
 import Pending from 'core/pending';
+import Prefetch from 'core/prefetch';
 import {add as addToast} from 'core/toast';
-import {getString, getStrings} from 'core/str';
+import {getStrings} from 'core/str';
+import {request, sessionEnded, showError} from 'qtype_multistage/request';
 
 /** @type {number} Milliseconds of quiet typing before a draft is saved. */
 const DRAFT_DELAY = 2000;
 
+/** @type {number} Milliseconds until a draft that could not be saved is sent again. */
+const RETRY_DELAY = 10000;
+
+/** @type {string[]} Errors after which the server will never take the answer. */
+const REFUSED = ['erroutofdate', 'errnotactive', 'errnoactivestage', 'errtimeup', 'attemptalreadyclosed'];
+
+/** @type {Object} Texts that are needed when the server cannot be reached, loaded with the page. */
+const texts = {saving: '', draftsaved: '', draftfailed: '', leaveunsaved: '', leaveanyway: ''};
+
 /**
- * Call the web service. core/ajax returns jQuery promises, which have no finally(): wrap them.
+ * Call the web service.
  *
  * @param {Object} args arguments
  * @returns {Promise<Object>}
  */
-const advance = (args) => Promise.resolve(Ajax.call([{methodname: 'qtype_multistage_advance_stage', args}])[0]);
+const advance = (args) => request('qtype_multistage_advance_stage', args);
 
 /**
  * Fields of the active stage as a URL-encoded string.
@@ -79,7 +91,7 @@ class Runtime {
      * Constructor.
      *
      * @param {HTMLElement} root stage area
-     * @param {Object} config {qubaid, slot, needsync}
+     * @param {Object} config {qubaid, slot, needsync, rev}
      */
     constructor(root, config) {
         this.root = root;
@@ -87,8 +99,10 @@ class Runtime {
         this.form = root.closest('form');
         this.timer = null;
         this.dirty = false;
+        this.saving = null;
         this.busy = false;
         this.lastsent = null;
+        this.typed = null;
         this.bind();
         this.welcome();
         if (config.needsync) {
@@ -125,11 +139,13 @@ class Runtime {
         const changed = (e) => {
             const active = this.active();
             if (active && active.contains(e.target)) {
-                if (!this.dirty && serialise(active) === this.lastsent) {
-                    // Leaving a field reports a change that is already saved. Clearing the status now would move the
-                    // button on a narrow screen while it is being pressed, and the click would be lost.
+                const typed = serialise(active);
+                if (typed === this.typed) {
+                    // Leaving a field reports a change that is already known. Clearing the status now would move the
+                    // button while it is being pressed, and the click would be lost.
                     return;
                 }
+                this.typed = typed;
                 this.dirty = true;
                 this.status('');
                 window.clearTimeout(this.timer);
@@ -142,18 +158,30 @@ class Runtime {
             // One hook per form: it saves every multistage question on the page before the page is left.
             this.form.dataset.qmsSubmitHook = '1';
             this.form.addEventListener('submit', (e) => {
-                const pending = Runtime.instances.filter((r) => r.form === this.form && r.dirty && document.contains(r.root));
-                if (!pending.length || this.form.dataset.qmsFlushed) {
+                const pending = Runtime.instances.filter((r) => r.form === this.form && (r.dirty || r.saving)
+                    && document.contains(r.root));
+                if (this.form.dataset.qmsFlushed || (!pending.length && !this.form.dataset.qmsHeld)) {
                     return;
                 }
                 // This submission is only held back. Nothing else may act on it: the question engine would disable the
                 // buttons, and the real submission below would lose the button that was pressed.
                 e.preventDefault();
                 e.stopImmediatePropagation();
+                if (this.form.dataset.qmsHeld) {
+                    return;
+                }
+                this.form.dataset.qmsHeld = '1';
                 const submitter = e.submitter || null;
+                const waiting = new Pending('qtype_multistage/leave');
                 // Without anything new to save the promises resolve before this event has ended, and the browser ignores
                 // a submission requested during a submit event. The timeout waits for the end of the event.
-                Promise.all(pending.map((r) => r.saveDraft())).catch(() => null).finally(() => window.setTimeout(() => {
+                Promise.all(pending.map((r) => r.saveDraft())).then(() => pending.some((r) => r.dirty)
+                    ? this.confirmLeave(waiting) : true).then((leave) => window.setTimeout(() => {
+                    delete this.form.dataset.qmsHeld;
+                    waiting.resolve();
+                    if (!leave) {
+                        return;
+                    }
                     this.form.dataset.qmsFlushed = '1';
                     if (typeof this.form.requestSubmit === 'function') {
                         this.form.requestSubmit(submitter);
@@ -162,7 +190,11 @@ class Runtime {
                     }
                     // If the page stays (for example a validation message), save again next time.
                     window.setTimeout(() => delete this.form.dataset.qmsFlushed, 1000);
-                }));
+                })).catch((error) => {
+                    delete this.form.dataset.qmsHeld;
+                    waiting.resolve();
+                    return showError(error);
+                });
             }, true);
         }
     }
@@ -180,12 +212,16 @@ class Runtime {
     }
 
     /**
-     * Save the active stage without locking it.
+     * Save the active stage without locking it. The question stays "dirty" when that was not possible.
      *
      * @returns {Promise}
      */
     saveDraft() {
         window.clearTimeout(this.timer);
+        if (this.saving) {
+            // One request at a time. What was typed since then is sent afterwards.
+            return this.saving.then(() => this.failed ? null : this.saveDraft());
+        }
         const active = this.active();
         if (!active || !this.dirty) {
             return Promise.resolve();
@@ -196,24 +232,73 @@ class Runtime {
             return Promise.resolve();
         }
         this.dirty = false;
+        this.failed = false;
         const pending = new Pending('qtype_multistage/draft');
-        return getString('saving', 'qtype_multistage')
-            .then((text) => this.status(text))
-            .then(() => advance({qubaid: this.config.qubaid, slot: this.config.slot, action: 'draft', formdata}))
+        this.status(texts.saving);
+        this.saving = advance({qubaid: this.config.qubaid, slot: this.config.slot, action: 'draft', formdata,
+            rev: this.config.rev})
             .then((result) => {
                 this.lastsent = formdata;
                 this.updateSequence(result.sequencecheck);
-                return getString('draftsaved', 'qtype_multistage');
+                return this.status(texts.draftsaved);
             })
-            .then((text) => this.status(text))
-            .catch((error) => {
-                this.dirty = true;
-                return getString('draftfailed', 'qtype_multistage').then((text) => {
-                    this.status(text);
-                    return Notification.exception(error);
-                });
-            })
-            .finally(() => pending.resolve());
+            .catch((error) => this.draftFailed(error))
+            .finally(() => {
+                this.saving = null;
+                pending.resolve();
+            });
+        return this.saving;
+    }
+
+    /**
+     * Say next to the button why the answer was not saved. The page stays as it is.
+     *
+     * @param {Error|Object} error
+     * @returns {Promise|undefined}
+     */
+    draftFailed(error) {
+        this.failed = true;
+        if (REFUSED.includes(error?.errorcode)) {
+            return this.refresh(error).then(() => this.status(error.message));
+        }
+        this.dirty = true;
+        window.clearTimeout(this.timer);
+        if (!sessionEnded(error)) {
+            this.timer = window.setTimeout(() => this.saveDraft(), RETRY_DELAY);
+        }
+        return this.status(texts.draftfailed + ': ' + error.message);
+    }
+
+    /**
+     * When the page shows an older state than the server has, take over the sequence check, so the quiz accepts the page.
+     *
+     * @param {Object} refusal
+     * @returns {Promise<boolean>} whether the page was out of date
+     */
+    refresh(refusal) {
+        if (refusal?.errorcode !== 'erroutofdate') {
+            return Promise.resolve(false);
+        }
+        return advance({qubaid: this.config.qubaid, slot: this.config.slot, action: 'sync'}).then((result) => {
+            this.updateSequence(result.sequencecheck);
+            return true;
+        }).catch(() => true);
+    }
+
+    /**
+     * Ask before a page with an unsaved answer is left.
+     *
+     * @param {Pending} waiting resolved when the question is on the screen
+     * @returns {Promise<boolean>}
+     */
+    confirmLeave(waiting) {
+        return ModalSaveCancel.create({title: texts.draftfailed, body: texts.leaveunsaved,
+            buttons: {save: texts.leaveanyway}, show: true, removeOnClose: true})
+            .then((modal) => new Promise((resolve) => {
+                modal.getRoot().on(ModalEvents.save, () => resolve(true));
+                modal.getRoot().on(ModalEvents.hidden, () => resolve(false));
+                waiting.resolve();
+            }));
     }
 
     /**
@@ -283,12 +368,13 @@ class Runtime {
         this.root.querySelectorAll('[data-action^="qms-"]').forEach((button) => {
             button.disabled = true;
         });
-        const args = Object.assign({qubaid: this.config.qubaid, slot: this.config.slot, action, stagekey: '', formdata: ''},
-            extra);
+        const args = Object.assign({qubaid: this.config.qubaid, slot: this.config.slot, action, stagekey: '', formdata: '',
+            rev: this.config.rev}, extra);
         // Only a reload may leave the buttons disabled. A sync stays on the page, so the student must be able
         // to lock the stage afterwards (the first visit to a question always syncs).
         let reloading = false;
-        return advance(args)
+        return Promise.resolve(this.saving)
+            .then(() => advance(args))
             .then((result) => {
                 this.updateSequence(result.sequencecheck);
                 if (action !== 'sync') {
@@ -297,7 +383,18 @@ class Runtime {
                 }
                 return result;
             })
-            .catch((error) => Notification.exception(error))
+            .catch((error) => this.refresh(error).then((outofdate) => {
+                if (outofdate) {
+                    reloading = true;
+                    return this.reload(error.message);
+                }
+                if (action === 'commit') {
+                    // The answer was not locked: it is still on the page and has to be saved before the page is left.
+                    this.dirty = true;
+                }
+                return showError(error);
+            }))
+            .catch(showError)
             .finally(() => {
                 if (!reloading) {
                     this.root.querySelectorAll('[data-action^="qms-"]').forEach((button) => {
@@ -382,7 +479,7 @@ Runtime.instances = [];
 /**
  * Start the runtime for one question.
  *
- * @param {Object} config {id, qubaid, slot, needsync}
+ * @param {Object} config {id, qubaid, slot, needsync, rev}
  */
 export const init = (config) => {
     const root = document.getElementById(config.id);
@@ -390,6 +487,15 @@ export const init = (config) => {
         return;
     }
     root.dataset.qmsReady = '1';
+    if (!Runtime.instances.length) {
+        Prefetch.prefetchTemplate(ModalSaveCancel.TEMPLATE);
+        const keys = Object.keys(texts);
+        getStrings(keys.map((key) => ({key, component: 'qtype_multistage'})))
+            .then((values) => keys.forEach((key, i) => {
+                texts[key] = values[i];
+            }))
+            .catch(Notification.exception);
+    }
     Runtime.instances = Runtime.instances.filter((r) => document.contains(r.root));
     Runtime.instances.push(new Runtime(root, config));
 };

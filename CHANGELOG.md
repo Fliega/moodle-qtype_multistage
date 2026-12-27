@@ -1,6 +1,25 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.13 (2026-12-26)
+
+- Fixed: an attempt open in two windows, or a request sent twice on a bad connection, could lock the next stage empty,
+  with no marks, before the student had seen it. With strict navigation this was final. An outdated page is now refused
+  and loads again.
+- Fixed: with certainty-based marking, a question got no marks when the page was saved after the last stage. After the
+  update, a regrade of such a quiz gives the marks to finished attempts.
+- Fixed: a calculated value that was too large, for example from the answer 1e300, erased all stages of the student. Such
+  a value is now left empty.
+- Fixed: an answer that could not be saved was lost without a warning when the student left the page. The page now waits
+  for the saving, tries again, and asks before it is left with an unsaved answer.
+- Fixed: when the session had ended, the attempt page and the scenario builder were replaced by the login page, and
+  unsaved texts were lost. The page now stays open and shows a message.
+- Fixed: titles of stages and names of new stage questions were cut at the character "<", as in "Dose for n<30", and the
+  builder showed "&amp;" instead of "&" in names of questions.
+- Fixed: a JSON scenario with a text as the answer of a numerical question stopped with a database error. The message now
+  names the answer.
+- Fixed: the response history showed "Saved: {$a}" until the first stage was locked.
+
 ## 1.0.12 (2026-12-25)
 
 - Fixed: regrading a quiz restored from a backup took away the marks of a stage that the student had answered but not

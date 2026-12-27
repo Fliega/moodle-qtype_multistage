@@ -116,7 +116,7 @@ final class state {
             'vars' => (object)$this->vars,
             'backtracks' => $this->backtracks,
             'rev' => $this->rev,
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
     }
 
     /**
