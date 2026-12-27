@@ -59,6 +59,17 @@ Feature: Teachers build multistage questions
     Then I should see "The session has been logged out or has expired."
     And the field "Question name" matches value "Subnet planning"
 
+  Scenario: Stages with the same title can be told apart in the rules
+    When I am on the "Net bank" "core_question > question bank" page logged in as "teacher1"
+    And I press "Create a new question ..."
+    And I set the field "item_qtype_multistage" to "1"
+    And I click on "Add" "button" in the "Choose a question type to add" "dialogue"
+    And I press "Presets"
+    And I press "Diagnostic branching tree"
+    And I should see "Initial decision" in the "[data-qms-canvas]" "css_element"
+    Then I should see "Next step (s2a)" in the "select[data-qms-issue='rule-target:0']" "css_element"
+    And I should see "Next step (s2b)" in the "select[data-qms-issue='rule-target:0']" "css_element"
+
   Scenario Outline: The presets do not tell students whether their choice was right
     When I am on the "Net bank" "core_question > question bank" page logged in as "teacher1"
     And I press "Create a new question ..."
