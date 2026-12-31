@@ -4,7 +4,7 @@
  * Styles of the multistage question type. Every selector is prefixed with .qms- or scoped to the plugin.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -147,6 +147,9 @@
 
 .qms-map-canvas {
     position: relative;
+    display: grid;
+    /* All rows are as wide as the widest one. Else a wide row, being centred, would begin left of the map. */
+    grid-template-columns: minmax(max-content, 1fr);
     overflow: auto;
     padding: .5rem 1rem 1rem;
     max-height: 36rem;
@@ -191,6 +194,8 @@
 .qms-row-loose {
     justify-content: flex-start;
     flex-wrap: wrap;
+    width: 0;
+    min-width: 100%;
     margin-bottom: 0;
 }
 

@@ -18,7 +18,7 @@
  * Editing form for multistage questions.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -33,7 +33,7 @@ use qtype_multistage\local\graph;
  * JSON can be edited directly; the server validates it the same way in both cases.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

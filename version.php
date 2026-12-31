@@ -18,7 +18,7 @@
  * Version information for the multistage question type.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -26,8 +26,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_multistage';
-$plugin->version   = 2026122702;
-$plugin->release   = '1.1.0';
+$plugin->version   = 2026123105;
+$plugin->release   = '1.1.1';
 $plugin->requires  = 2025100600; // Moodle 5.1.
 $plugin->supported = [501, 503];
 $plugin->maturity  = MATURITY_STABLE;

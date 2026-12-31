@@ -27,7 +27,7 @@ use qtype_multistage\local\state;
  * Unit tests of the expression language, piping, the stage graph and grading.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \qtype_multistage\local\expression

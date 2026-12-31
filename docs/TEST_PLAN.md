@@ -162,6 +162,7 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
 - [ ] TP-66 Open the form as `...tutor` and as a student. Both are refused.
 - [ ] TP-67 Export as Moodle XML and import on the same site. With ID numbers on the stage questions the copy is complete,
   without them the import is refused with a message.
+- [ ] TP-84 Scenario with three stages side by side, window of 1100 pixels: scroll the map to both ends. No stage is cut off.
 
 ## Reports, regrading and copies, as a teacher
 
@@ -187,6 +188,7 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
 - [ ] TP-78 Reset the course with "Remove all quiz attempts". The questions still work.
 - [ ] TP-79 Export and delete the data of one student under *Data requests*. The stages are in the export, afterwards the
   attempts of this student are gone. (automatic)
+- [ ] TP-85 Mark a question with an essay stage. The review shows *Marked with the whole question* at this stage. *Automatic: test_marked_by_hand*
 
 ## Real test
 

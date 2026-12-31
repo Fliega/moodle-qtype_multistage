@@ -23,7 +23,7 @@ namespace qtype_multistage\local;
  * && || !, and the functions listed in FUNCTIONS. Nothing is passed to eval().
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
