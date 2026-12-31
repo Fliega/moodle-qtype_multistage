@@ -25,7 +25,7 @@ use qtype_multistage\local\expression;
  * so the answer formula is graded against the student's own value. Only in dynamic mode.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

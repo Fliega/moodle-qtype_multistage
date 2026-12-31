@@ -1,4 +1,4 @@
-<!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
+<!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Design notes
 
 ## The parent attempt and the shadow usage

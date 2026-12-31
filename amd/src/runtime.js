@@ -17,7 +17,7 @@
  * Student side of a multistage question: saves the active stage, locks it and shows the next one.
  *
  * @module     qtype_multistage/runtime
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

@@ -18,7 +18,7 @@
  * Multistage question renderer.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -33,7 +33,7 @@ use qtype_multistage\local\plain_text;
  * Shows the timeline, the locked stages and the active stage of a multistage question.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -63,6 +63,18 @@ class qtype_multistage_renderer extends qtype_renderer {
      */
     public static function is_editable(question_attempt $qa, question_display_options $options): bool {
         return !$options->readonly && $qa->get_state()->is_active();
+    }
+
+    /**
+     * What stands in place of the score of a stage that is marked by a person. The mark belongs to the whole question,
+     * so the stage itself never gets one.
+     *
+     * @param question_attempt $qa parent attempt
+     * @return string
+     */
+    private function ungraded(question_attempt $qa): string {
+        return $qa->get_state()->is_commented() && $qa->get_fraction() !== null
+            ? get_string('stagemarkedwhole', 'qtype_multistage') : get_string('requiresgrading', 'question');
     }
 
     /**
@@ -114,7 +126,7 @@ class qtype_multistage_renderer extends qtype_renderer {
                 'content' => $this->child($quba, (int)$entry->slot, $options, true, $qa),
                 'summary' => $quba && in_array((int)$entry->slot, $quba->get_slots()) ? '' : $entry->clean,
                 'showscore' => $showscores,
-                'score' => $fraction === null ? get_string('requiresgrading', 'question')
+                'score' => $fraction === null ? $this->ungraded($qa)
                     : format_float($stagemax * $fraction, 2) . ' / ' . format_float($stagemax, 2),
                 'needsgrading' => $fraction === null,
                 'tries' => (int)$entry->tries,

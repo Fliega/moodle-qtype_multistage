@@ -24,9 +24,10 @@ use question_engine;
  * Attempts at multistage questions through the question engine.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \qtype_multistage_renderer
  * @covers     \qtype_multistage\local\engine
  * @covers     \qtype_multistage_question
  * @covers     \qtype_multistage
@@ -377,5 +378,24 @@ final class engine_test extends \advanced_testcase {
         $events = array_filter($sink->get_events(), fn($e) => $e instanceof event\shadows_cleaned);
         $this->assertCount(1, $events);
         $this->assertSame(0, (int)reset($events)->userid);
+    }
+
+    /**
+     * A stage that a person marks waits for the mark of the question, and says so afterwards.
+     */
+    public function test_marked_by_hand(): void {
+        global $PAGE;
+        $renderer = $PAGE->get_renderer('qtype_multistage');
+        $label = new \ReflectionMethod($renderer, 'ungraded');
+        $states = [
+            'requiresgrading' => [\question_state::$needsgrading, null, 'question'],
+            'stagemarkedwhole' => [\question_state::$mangrpartial, 0.5, 'qtype_multistage'],
+        ];
+        foreach ($states as $string => [$state, $fraction, $component]) {
+            $qa = $this->createMock(\question_attempt::class);
+            $qa->method('get_state')->willReturn($state);
+            $qa->method('get_fraction')->willReturn($fraction);
+            $this->assertSame(get_string($string, $component), $label->invoke($renderer, $qa));
+        }
     }
 }

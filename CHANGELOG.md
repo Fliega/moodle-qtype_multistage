@@ -1,5 +1,10 @@
-<!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
+<!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Changelog
+
+## 1.1.1 (2026-12-31)
+
+- Scenario builder: on narrow windows, the outer stages on the left of the map could not be reached. The map now scrolls to all of them.
+- Review: a stage that is marked by a person said *Requires grading* although the teacher had marked the question. It now says *Marked with the whole question*.
 
 ## 1.1.0 (2026-12-27)
 

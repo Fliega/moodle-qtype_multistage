@@ -18,7 +18,7 @@
  * Strings for the multistage question type.
  *
  * @package    qtype_multistage
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -280,6 +280,7 @@ $string['stageerror'] = 'Stage "{$a->title}" ({$a->stage}): {$a->error}';
 $string['stagekey'] = 'Key';
 $string['stagelocked'] = 'Locked';
 $string['stagelockedfuture'] = 'Not reached yet';
+$string['stagemarkedwhole'] = 'Marked with the whole question';
 $string['stagenumber'] = 'Stage {$a}';
 $string['stagequestion'] = 'Question';
 $string['stages'] = 'Stages';
