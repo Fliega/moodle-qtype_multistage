@@ -1,4 +1,4 @@
-# Listing for the Moodle plugins directory
+# Listing for the Moodle Marketplace
 
 ## Name
 
@@ -6,74 +6,78 @@ Multistage: branching scenario question type
 
 ## Short summary
 
-Multi-step quiz question for case studies and calculations in Moodle 5.1 to 5.3: link question bank items into stages, branch on the answer or score, and carry errors forward. Beta release.
+Question type for branching scenarios, clinical cases and multi-step calculations in Moodle 5.1 to 5.3 quizzes. Link questions from the question bank into stages, branch on the answer or score, and carry errors forward.
 
 ## Description
 
-A patient arrives with chest pain. What do you ask first? Which test do you order? The second question only makes sense once the first is answered, and a wrong decision should lead somewhere else than a right one. A normal quiz shows the same questions to everybody.
+600 mg in four doses is 150 mg each. A student has calculated 500 instead of 600 in the first step, divides correctly by four and writes 125. In a normal quiz both answers are wrong. On paper you would have given the mark for the second step.
 
-Multistage puts such a case into a single quiz question. The student answers one stage and locks it, and your rules pick the next stage.
+Multistage is a quiz question that consists of several steps. The student answers a step and locks it, and the next one appears. It can depend on what was answered before, both the question and its right answer. Teachers use it for calculations like this one, for clinical cases, and for faults that have to be found step by step.
 
-### How a scenario is built
+**The dose, with marks**
 
-Each stage is an ordinary Moodle question: multiple choice, numerical, short answer, essay, drag and drop or another installed type. Take it from the question bank or create it while you build. A flow map shows all stages and the paths between them.
+You make three stages. The first asks for the daily dose and counts 1. The second asks for the single dose and counts 1. You enter its right answer as "result of stage 1 divided by 4". The third is a short essay on what to watch for in this patient, and it counts 2.
 
-A rule can send the student on when
+The student from above gets nothing for stage 1. In stage 2 the plugin expects 500 / 4, so 125 is right and earns its mark. You read the essay and give it full marks. That makes 3 of 4. The slip has cost one mark, once.
 
-- the score of the stage is at least, or below, a value
-- the answer matches a pattern
-- a calculation with earlier answers gives a certain result
+If you would rather be strict, for example because a wrong dose is a wrong dose, switch this off and only 150 counts.
 
-The first rule that matches applies. Three presets give you a start: a linear problem in three steps, a diagnostic branching tree, and a calculation with errors carried forward. The builder marks missing questions, loops and stages nobody can reach.
+**When the case takes another turn**
 
-### Fair marks for follow-on errors
+A patient comes with chest pain. Whoever orders an ECG goes on to the result. Whoever sends the patient home gets a phone call two hours later. You write such rules for each stage: by the score, by a word in the answer, or by a calculation. The first rule that fits is used.
 
-In a long calculation, one slip at the beginning makes every later result wrong. A stage can work out its correct answer from what the student entered earlier, so the slip costs marks once. This is available for numerical, short answer, calculated and STACK questions.
+While you build, a map shows all stages and their connections. It marks loops and stages that nobody can reach. Walk through every path in the preview yourself before you use the case in an exam. The map finds broken connections, not a story that makes no sense.
 
-### What Moodle marks, and what you mark
+**What can be a stage?**
 
-Every stage is marked by its own question type. If all stages are of automatically marked types, so is the whole question. A stage with an essay sends the question to manual grading. The total can be
+An ordinary question from your question bank: multiple choice, numerical, drag and drop, essay and most others. They look and are marked as always. Random questions and another multistage question are not possible. Carrying a mistake forward works with numerical, short answer, calculated and STACK questions. I have not tried STACK and CodeRunner as stages, so test these well.
 
-- the weighted sum of the stages
-- the score of the final stage only
-- the weighted sum with a bonus for the best path
+**Is it clever to stop early?**
 
-Stages a student did not reach count as zero, so stopping early brings no advantage.
+No. Stages that were not reached count as zero.
 
-### Practice or exam
+For practice, show the points after each step and allow another try. For an exam, show nothing until the end. Going back can be forbidden, free, or cost some marks.
 
-For practice, show the score and feedback after each stage and allow further tries. For an exam, choose silent progression, which shows no result between stages. You also decide whether a locked stage stays locked, can be reopened for a penalty, or can be reopened freely.
+**Things you may run into later**
 
-### Try it
+- To move questions to another site, use backup and restore. Moodle XML holds the stages only as references.
+- If you change how a stage question is marked, a regrade does not change locked answers. New weights are applied.
+- The quiz statistics see one question, not its stages.
+- After restoring a course, old attempts show a summary of each stage.
 
-1. Install the plugin on a test site and make sure that cron runs. A daily task removes leftover data.
-2. Set the defaults for new questions under Site administration > Plugins > Question types > Multistage.
-3. In a question bank, create a question of the type Multistage and add a preset.
-4. Adjust the stages and rules, save, and go through each path in the preview.
-5. Add the question to a quiz.
+**Your first scenario**
 
-### Roles and personal data
+Check your version first: Moodle 5.1 is the minimum, and the Moodle App is not supported. There is nothing else to install, except the question types you want to use as stages. Upload the plugin and make sure cron runs, for a daily clean-up. Then create a question of the type Multistage and load one of the three presets. The one called "Error carried forward calculation" is close to the example above.
 
-The plugin brings no permissions of its own. Whoever may add questions can build scenarios. To pick existing questions, a person also needs the right to use them. Students answer with the normal right to attempt the quiz.
+Whoever may write questions can build scenarios. There are no new permissions.
 
-Answers to the stages are stored as question attempts in the database of your site. The Privacy API exports and deletes them for each person, and also exports the form defaults a teacher last used. The export shows marks and feedback only as far as the quiz shows them to the student. Nothing is transmitted to other servers.
+**A full room, and the data**
 
-### Limits of this beta
+When 60 students locked a stage at the same moment, half of them waited 0.6 seconds or less. I also compared 1,500 marks of a trial with 300 students with marks calculated separately. Safari and screen readers are still missing.
 
-- Test it on a staging site before you use it with students, especially for graded exams.
-- Moodle 5.0 and earlier are not supported.
-- Scenarios work in quizzes and in the question preview. Other activities are refused.
-- Random questions, random short-answer matching and further multistage questions cannot be stages.
-- Quiz statistics count the scenario as one question.
-- After restoring a course, old attempts keep their marks, but show a summary of each stage in place of the full question.
-- The Moodle App is not supported.
+The answers to the stages are saved on your site as question attempts. Moodle exports and deletes them for a person through the Privacy API, together with the form defaults of teachers. No other server is asked for anything.
+
+## Pictures
+
+The first picture is the header drawing of the README as a still PNG. The others are screenshots of a running Moodle, in this order:
+
+1. Multistage, a Moodle question type. Question 4 of a quiz unfolds into stages. In stage 1 the student answers 500 instead of 600 mg. Stage 2 asks to split the dose, and 125 mg is right because it follows from 500. Stage 3 is an essay marked by a teacher.
+2. A quiz question about a man with chest pain. The student has sent him home in stage 1, so stage 2 is a phone call two hours later: he is pale and the pain now reaches his arm.
+3. Review of a dose calculation. The daily dose of 500 mg is wrong and gets 0 of 1. The single dose of 125 mg fits that result, counts as right and gets 1 of 1. The question has 3 of 4 marks.
+4. The scenario builder for teachers. On the left a map shows how the first decision leads to three different stages. On the right are the three rules that choose the next stage.
+5. The builder with the stage Single dose open. The right answer is entered as the daily dose of the student divided by 4, and the text repeats the value the student calculated.
+6. A teacher reads the short essay from the third stage of the question, writes a comment about the first step, and enters 3 out of 4 marks.
 
 ## Tags
 
 branching scenario, case study, multi-step question, question type, error carried forward, clinical reasoning, quiz
 
+## Privacy field
+
+Answers to the stages are stored as question attempts in the Moodle database. The Privacy API exports and deletes them for each person, and shows marks and feedback only as far as the quiz shows them to the student. The form defaults a teacher last used are stored as user preferences. Nothing is sent to other servers.
+
 ## Links
 
-- Source code: https://github.com/Fliega/moodle-qtype_multistage
+- Source code: https://fliega.github.io/#plugin=moodle-qtype_multistage
 - Documentation: https://github.com/Fliega/moodle-qtype_multistage#readme
 - Issue tracker: https://github.com/Fliega/moodle-qtype_multistage/issues
