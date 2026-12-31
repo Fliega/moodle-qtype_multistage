@@ -10,7 +10,7 @@ Question type for branching scenarios, clinical cases and multi-step calculation
 
 ## Description
 
-`Question type` `question/type/multistage`
+`Question type [question/type/multistage]`
 
 One question with several steps, in which the next step depends on the last answer. Multistage is a Moodle question type for calculations, clinical cases and fault finding. It is built from questions you already have and needs no other plugin.
 
