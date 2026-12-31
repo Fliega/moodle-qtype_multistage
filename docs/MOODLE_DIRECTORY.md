@@ -10,52 +10,21 @@ Question type for branching scenarios, clinical cases and multi-step calculation
 
 ## Description
 
-600 mg in four doses is 150 mg each. A student has calculated 500 instead of 600 in the first step, divides correctly by four and writes 125. In a normal quiz both answers are wrong. On paper you would have given the mark for the second step.
+`Question type` `question/type/multistage`
 
-Multistage is a quiz question that consists of several steps. The student answers a step and locks it, and the next one appears. It can depend on what was answered before, both the question and its right answer. Teachers use it for calculations like this one, for clinical cases, and for faults that have to be found step by step.
+One question with several steps, in which the next step depends on the last answer. Multistage is a Moodle question type for calculations, clinical cases and fault finding. It is built from questions you already have and needs no other plugin.
 
-**The dose, with marks**
+**Highlights**
 
-You make three stages. The first asks for the daily dose and counts 1. The second asks for the single dose and counts 1. You enter its right answer as "result of stage 1 divided by 4". The third is a short essay on what to watch for in this patient, and it counts 2.
+- **Mistakes carried forward**: a slip in step 1 costs marks once, not in every step
+- **Branches**: the wrong decision leads to another situation
+- **Your own questions**: multiple choice, numerical, drag and drop, essay and most others can be a step
+- **A map**: see all steps and their connections, with loops and dead ends marked
+- **Practice or exam**: show points after each step, or nothing until the end
+- **Going back**: forbidden, free, or with a deduction
+- **Three presets**: start from a working example and change it
 
-The student from above gets nothing for stage 1. In stage 2 the plugin expects 500 / 4, so 125 is right and earns its mark. You read the essay and give it full marks. That makes 3 of 4. The slip has cost one mark, once.
-
-If you would rather be strict, for example because a wrong dose is a wrong dose, switch this off and only 150 counts.
-
-**When the case takes another turn**
-
-A patient comes with chest pain. Whoever orders an ECG goes on to the result. Whoever sends the patient home gets a phone call two hours later. You write such rules for each stage: by the score, by a word in the answer, or by a calculation. The first rule that fits is used.
-
-While you build, a map shows all stages and their connections. It marks loops and stages that nobody can reach. Walk through every path in the preview yourself before you use the case in an exam. The map finds broken connections, not a story that makes no sense.
-
-**What can be a stage?**
-
-An ordinary question from your question bank: multiple choice, numerical, drag and drop, essay and most others. They look and are marked as always. Random questions and another multistage question are not possible. Carrying a mistake forward works with numerical, short answer, calculated and STACK questions. I have not tried STACK and CodeRunner as stages, so test these well.
-
-**Is it clever to stop early?**
-
-No. Stages that were not reached count as zero.
-
-For practice, show the points after each step and allow another try. For an exam, show nothing until the end. Going back can be forbidden, free, or cost some marks.
-
-**Things you may run into later**
-
-- To move questions to another site, use backup and restore. Moodle XML holds the stages only as references.
-- If you change how a stage question is marked, a regrade does not change locked answers. New weights are applied.
-- The quiz statistics see one question, not its stages.
-- After restoring a course, old attempts show a summary of each stage.
-
-**Your first scenario**
-
-Check your version first: Moodle 5.1 is the minimum, and the Moodle App is not supported. There is nothing else to install, except the question types you want to use as stages. Upload the plugin and make sure cron runs, for a daily clean-up. Then create a question of the type Multistage and load one of the three presets. The one called "Error carried forward calculation" is close to the example above.
-
-Whoever may write questions can build scenarios. There are no new permissions.
-
-**A full room, and the data**
-
-When 60 students locked a stage at the same moment, half of them waited 0.6 seconds or less. I also compared 1,500 marks of a trial with 300 students with marks calculated separately. Safari and screen readers are still missing.
-
-The answers to the stages are saved on your site as question attempts. Moodle exports and deletes them for a person through the Privacy API, together with the form defaults of teachers. No other server is asked for anything.
+*Limits: Needs Moodle 5.1 or later. Not available in the Moodle app. Random questions cannot be a step. STACK and CodeRunner steps, Safari and screen readers are not yet tried.*
 
 ## Pictures
 
