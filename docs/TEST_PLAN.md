@@ -57,6 +57,7 @@ All paths are in `tests/real/sample_data.php`.
 | Unit tests | `vendor/bin/phpunit --testsuite qtype_multistage_testsuite` | no failures |
 | One test | `vendor/bin/phpunit --filter test_outdated_page` | no failures |
 | Browser tests | `php admin/tool/behat/cli/run.php --tags=@qtype_multistage` | all scenarios pass |
+| JavaScript tests | `node --test 'tests/js/*.test.mjs'` in the folder of the plugin, Node 22.15 or newer | no failure |
 | Style | `moodle-plugin-ci phpcs --max-warnings 0` | no output |
 | JavaScript and styles | `npx grunt amd stylelint` in the plugin | no changes in `amd/build` |
 
@@ -93,6 +94,10 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
 - [ ] TP-28 Use essay, multiple choice with several answers, matching and drag and drop as stages. Each one works after the
   stage before was locked.
 - [ ] TP-29 Work through a question with the keyboard only. The focus moves to the new stage.
+- [ ] TP-13 Leave the first stage empty and lock it. In a next stage with an error carried forward, 0 is wrong and the answer
+  of the teacher is right. (automatic)
+- [ ] TP-14 Carry `0,125 m`, `.5 A` and `3x10^4` forward. The next stage shows 0.125, 0.5 and 30000 in its calculation.
+  (automatic)
 
 ## Quiz settings
 
@@ -132,6 +137,9 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
   appears within ten seconds. With a time limit, the answer counts when the time ends. (automatic in part)
 - [ ] TP-56 Put two multistage questions on one page. Type an answer in the second, end the session in another tab, then
   lock the first. Press *Cancel* in the warning. The buttons of both questions can still be used. (automatic)
+- [ ] TP-36 Press *Lock answer and continue* twice quickly. One question appears. (automatic)
+- [ ] TP-37 Switch the network off, lock a stage and confirm. The message says that the server did not answer; the button
+  works after the network is back. (automatic)
 
 ## What students may see
 
@@ -152,6 +160,11 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
   *Option B*. The title and the text of the second stage do not say whether the choice was right. (automatic)
 - [ ] TP-69 Choose the preset "Diagnostic branching tree" and select its first stage. The lists *Go to* show
   "Next step (s2a)" and "Next step (s2b)". Rename the key of one of them: the lists show the new key. (automatic: the names)
+- [ ] TP-57 Change the key `s1` to `triage`. `{{s1.clean}}` in the next scenario text is now `{{triage.clean}}`, and a click
+  on another stage right after typing works. (automatic)
+- [ ] TP-58 Put a comma too many into the JSON, save, and look at the form. The text is shown as typed. (automatic)
+- [ ] TP-59 Choose a preset twice quickly in a new question. The bank has its questions once. (automatic)
+- [ ] TP-86 Choose a rule type with the keyboard. The focus stays on the list. (automatic)
 - [ ] TP-62 Make a loop, two start stages, a rule after "Always" and a pattern such as `(`. Each problem is named next to its
   field. (automatic)
 - [ ] TP-63 Import a text that is not JSON, a stage with an unknown question type, and a numerical question with the answer

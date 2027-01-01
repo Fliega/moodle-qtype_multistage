@@ -224,6 +224,49 @@ final class backup_test extends \advanced_testcase {
     }
 
     /**
+     * Signs in titles, texts, rules and expressions are the same after a backup, and after an export and an import.
+     */
+    public function test_signs_survive_a_copy(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/question/format/xml/format.php');
+        [$course, $question, $children] = $this->course();
+        $data = \question_bank::load_question_data($question->id);
+        $graph = json_decode(\qtype_multistage\local\graph::from_records($data->options->stages)->to_json());
+        $graph->stages[0]->title = 'Lab "A" & B, p<0.05';
+        $graph->stages[0]->intro = 'If x<3 & y>"4": \\(a_1 < b\\) ]]> – ² {{= 1 < 2 }}';
+        $graph->stages[0]->exports = [(object)['name' => 'dose', 'source' => 'regex:<(\\d+)>&"']];
+        $graph->stages[0]->transitions[0]->type = 'var_expr';
+        $graph->stages[0]->transitions[0]->value = "num(dose) < 5 && s1.clean != '\"A\" & B'";
+        $form = (object)(['definition' => json_encode($graph), 'id' => $question->id, 'context' => \context::instance_by_id(
+            $data->contextid
+        )] + (array)$data->options);
+        \question_bank::get_qtype('multistage')->save_question_options($form);
+        \question_bank::notify_question_edited($question->id);
+        $parts = fn(\stdClass $stage): array => [$stage->title, $stage->intro, json_decode(json_encode($stage->exports), true),
+            $stage->transitions[0]->type, $stage->transitions[0]->value];
+        $expected = $parts(json_decode(json_encode($graph->stages[0])));
+        $this->assertSame($expected, $parts(\question_bank::load_question($question->id)->graph->stage('s1')));
+
+        $restored = $this->restored_question($this->copy_course((int)$course->id));
+        $this->assertSame($expected, $parts($restored->graph->stage('s1')));
+
+        foreach ($children as $key => $id) {
+            $DB->set_field('question_bank_entries', 'idnumber', 'n-' . $key, [
+                'id' => get_question_bank_entry($id)->id,
+            ]);
+        }
+        \question_bank::notify_question_edited($question->id);
+        $format = new \qformat_xml();
+        $xml = $format->writequestion(\question_bank::load_question_data($question->id));
+        $format->category = $DB->get_record('question_categories', ['id' => $data->category]);
+        $parsed = class_exists(\core\xml_parser::class) ? (new \core\xml_parser())->parse($xml, 0) : xmlize($xml, 0);
+        $imported = $format->try_importing_using_qtypes($parsed['question'], null, null, 'multistage');
+        $stage = json_decode($imported->definition)->stages[0];
+        $this->assertSame($expected, $parts($stage));
+        $this->assertSame($children['s1'], $stage->childquestionid);
+    }
+
+    /**
      * A link in the scenario text of a stage leads to the restored course.
      */
     public function test_links_in_the_text_of_a_stage_are_restored(): void {

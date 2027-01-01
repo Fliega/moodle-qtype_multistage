@@ -1,6 +1,16 @@
 <!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.1.2 (2027-01-01)
+
+Regrading a quiz can change marks: see the first two points.
+
+- A stage that was left empty no longer makes 0 the right answer of the stage that carries its error forward.
+- Numbers such as `0,125`, `.5 A`, `3x10^4` and `1.234,5` are carried forward with their real value. Regrade quizzes that use them.
+- Small calculated values are shown as, for example, 1.5e-7 instead of 0.
+- Locking and reopening a stage ask once after a double click, and say in plain words when the server does not answer.
+- Builder: presets and imports run once, a definition with a mistake is kept and shown, a new key is used in all texts and calculations of the scenario, the keyboard stays at its place, and the search shows the last result.
+
 ## 1.1.1 (2026-12-31)
 
 - Scenario builder: on narrow windows, the outer stages on the left of the map could not be reached. The map now scrolls to all of them.

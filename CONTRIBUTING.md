@@ -33,6 +33,13 @@ vendor/bin/phpunit --testsuite qtype_multistage_testsuite
 php admin/tool/behat/cli/run.php --tags=@qtype_multistage
 ```
 
+The tests of the JavaScript need only Node 22.15 or newer, no Moodle and no other package. From the folder of the plugin, in a clone
+of the repository:
+
+```bash
+node --test 'tests/js/*.test.mjs'
+```
+
 The [test plan](docs/TEST_PLAN.md) lists the cases to try by hand, the test data and how to trace a problem. A fixed bug
 adds or changes a case there.
 

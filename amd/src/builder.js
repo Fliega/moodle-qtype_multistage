@@ -53,11 +53,20 @@ const STRINGS = [
     'issue_stage', 'issue_general', 'issuesshow', 'issueshide', 'warning', 'issue_qtypemissing', 'issue_ecfunsupported',
     'issue_samequestion',
     'selectstage', 'stagenumber', 'value', 'expression', 'questiontypes', 'version', 'ownquestion', 'bankquestion',
-    'conditionvalue', 'showjson', 'hidejson', 'penaltyshort',
+    'conditionvalue', 'showjson', 'hidejson', 'penaltyshort', 'presets',
 ];
 
 /** @type {RegExp} Names teachers may give to stages and variables. */
 const NAME = /^[a-z][a-z0-9_]{0,39}$/;
+
+/**
+ * Put a value into a text. Nothing in the value is special, not even "$&".
+ *
+ * @param {string} text text with {$a}
+ * @param {string|number} a value
+ * @returns {string}
+ */
+const fill = (text, a) => text.replace('{$a}', () => String(a));
 
 /**
  * Create an element.
@@ -92,6 +101,22 @@ const el = (tag, attrs = {}, children = []) => {
     });
     return node;
 };
+
+/**
+ * Whether something is a list of stages, or at least looks like one.
+ *
+ * @param {*} stages
+ * @returns {boolean}
+ */
+const isList = (stages) => Array.isArray(stages) && stages.every((s) => s && typeof s === 'object' && !Array.isArray(s));
+
+/**
+ * The objects of a list, without anything else a file written by hand may have there.
+ *
+ * @param {*} list
+ * @returns {Object[]}
+ */
+const objects = (list) => (Array.isArray(list) ? list : []).filter((one) => one && typeof one === 'object');
 
 /** @type {Object} Blueprints used by the presets. Students see titles and keys, so branches must not say which one was right. */
 const PRESETS = {
@@ -155,7 +180,7 @@ class Builder {
         this.validity = host.querySelector('[data-qms-validity]');
         this.model = this.read();
         this.selected = this.model.stages.length ? this.model.stages[0].key : null;
-        if (!this.model.stages.length) {
+        if (!this.model.stages.length && !this.unreadable) {
             this.addStage();
         }
         this.bind();
@@ -168,15 +193,19 @@ class Builder {
      * @returns {Object}
      */
     read() {
+        /** @type {boolean} The field has a text that is no definition. It is shown and stays as it is. */
+        this.unreadable = false;
         try {
-            const data = JSON.parse(this.field.value || '{}');
-            if (data && Array.isArray(data.stages)) {
+            const data = JSON.parse(this.field.value.trim() || '{}');
+            data.stages = data.stages ?? [];
+            if (isList(data.stages)) {
                 data.stages.forEach((stage) => this.normalise(stage));
                 return data;
             }
         } catch (e) {
-            // Invalid JSON typed by hand: start empty and let the teacher see the field.
+            // Invalid JSON typed by hand, see below.
         }
+        this.unreadable = true;
         return {stages: []};
     }
 
@@ -187,23 +216,36 @@ class Builder {
      * @returns {Object}
      */
     normalise(stage) {
+        const text = (value) => value === undefined || value === null || typeof value === 'object' ? '' : String(value);
         return Object.assign(stage, {
-            key: stage.key || '',
-            title: stage.title || '',
-            childquestionid: parseInt(stage.childquestionid || 0, 10),
-            child: stage.child || null,
+            key: text(stage.key),
+            title: text(stage.title),
+            childquestionid: parseInt(stage.childquestionid, 10) || 0,
+            child: stage.child && typeof stage.child === 'object' ? stage.child : null,
             alwayslatest: stage.alwayslatest ? 1 : 0,
-            intro: stage.intro || '',
+            intro: text(stage.intro),
             weight: stage.weight === undefined ? 1 : stage.weight,
             initial: stage.initial ? 1 : 0,
-            maxretries: parseInt(stage.maxretries || 0, 10),
-            ecf: stage.ecf || '',
-            exports: Array.isArray(stage.exports) ? stage.exports : [],
+            maxretries: parseInt(stage.maxretries, 10) || 0,
+            ecf: text(stage.ecf),
+            exports: objects(stage.exports).map((x) => Object.assign(x, {name: text(x.name), source: text(x.source)})),
             optimal: stage.optimal ? 1 : 0,
-            transitions: (Array.isArray(stage.transitions) ? stage.transitions : []).map((t) => Object.assign({
-                to: null, type: 'always', value: '', setvars: [], penalty: 0}, t,
-                {setvars: Array.isArray(t.setvars) ? t.setvars : []})),
+            transitions: objects(stage.transitions).map((t) => Object.assign({to: null, penalty: 0}, t, {
+                type: text(t.type) || 'always', value: text(t.value),
+                setvars: objects(t.setvars).map((v) => Object.assign(v, {name: text(v.name), expr: text(v.expr)}))})),
         });
+    }
+
+    /**
+     * Whether a stage has no title of its own yet: it takes over the name of its question.
+     *
+     * @param {Object} stage
+     * @returns {boolean}
+     */
+    isUntitled(stage) {
+        const title = stage.title.trim();
+        const number = /\d+/.exec(title);
+        return !title || (number !== null && title === fill(this.str.stagenumber, number[0]));
     }
 
     /**
@@ -246,7 +288,7 @@ class Builder {
             return;
         }
         const key = this.newKey();
-        const stage = this.normalise({key, title: this.str.stagenumber.replace('{$a}', key.slice(1)),
+        const stage = this.normalise({key, title: fill(this.str.stagenumber, key.slice(1)),
             initial: this.model.stages.length ? 0 : 1});
         const from = this.stage(this.selected);
         // Link from the selected stage only where the new rule can match: an "Always" rule already
@@ -296,11 +338,11 @@ class Builder {
                 this.editModal = null;
             }
             const question = e.data.question;
-            const stage = this.stage(this.editing);
+            const stage = this.model.stages.find((one) => one === this.editing);
             if (question && stage) {
                 stage.childquestionid = question.id;
                 stage.child = question;
-                if (!stage.title || stage.title === this.str.stagenumber.replace('{$a}', stage.key.slice(1))) {
+                if (this.isUntitled(stage)) {
                     stage.title = question.name;
                 }
                 this.write();
@@ -555,7 +597,10 @@ class Builder {
             'data-redraw': 1, 'data-qms-issue': 'title', 'required': true})));
         const keyinput = el('input', {'type': 'text', 'class': 'form-control form-control-sm', 'value': s.key, 'maxlength': 40,
             'pattern': '[a-z][a-z0-9_]*', 'data-qms-issue': 'key', 'required': true,
-            'on': {change: (e) => this.renameStage(s, e.target.value.trim())}});
+            'on': {change: (e) => {
+                this.renameStage(s, e.target.value.trim());
+                e.target.value = s.key;
+            }}});
         parts.push(el('div', {'class': 'row g-2'}, [
             el('div', {'class': 'col-6'}, [this.row(str.stagekey, keyinput)]),
             el('div', {'class': 'col-3'}, [this.row(str.weight, this.input(s, 'weight', {'type': 'number', 'min': 0, 'step': 0.5,
@@ -580,6 +625,7 @@ class Builder {
         ]));
 
         const intro = el('textarea', {'class': 'form-control form-control-sm', 'rows': 4, 'value': s.intro, 'data-qms-vars': 1,
+            'data-qms-issue': 'intro',
             'on': {input: (e) => {
                 s.intro = e.target.value;
                 this.write();
@@ -600,8 +646,22 @@ class Builder {
         parts.push(el('div', {'class': 'text-end'}, [el('button', {'type': 'button', 'class': 'btn btn-outline-danger btn-sm',
             'text': str.deletestage, 'disabled': this.model.stages.length < 2,
             'on': {click: () => this.deleteStage(s)}})]));
+        // The fields are made again: whoever works with the keyboard stays at the same place.
+        const place = this.controls().indexOf(document.activeElement);
         this.inspector.replaceChildren(el('div', {'class': 'p-3'}, parts));
         this.mark();
+        if (place >= 0) {
+            this.controls().slice(0, place + 1).reverse().find((control) => !control.disabled)?.focus();
+        }
+    }
+
+    /**
+     * Fields and buttons of the inspector.
+     *
+     * @returns {HTMLElement[]}
+     */
+    controls() {
+        return Array.from(this.inspector.querySelectorAll('input, select, textarea, button'));
     }
 
     /**
@@ -846,30 +906,75 @@ class Builder {
     }
 
     /**
-     * Rename a stage and every rule pointing at it.
+     * Rename a stage, every rule pointing at it and the variables of the stage.
+     *
+     * The field is left at this moment, by a click on something else or by the tab key. So nothing on the page is replaced:
+     * the click or the focus would be lost.
      *
      * @param {Object} s stage
      * @param {string} key new key
      */
     renameStage(s, key) {
-        if (key === s.key) {
+        const old = s.key;
+        if (key === old) {
             return;
         }
         if (!NAME.test(key) || this.stage(key)) {
-            addToast(!NAME.test(key) ? this.str.issue_key.replace('{$a}', key) : this.str.issue_duplicate.replace('{$a}', key),
-                {type: 'danger'});
-            this.renderInspector();
+            addToast(fill(!NAME.test(key) ? this.str.issue_key : this.str.issue_duplicate, key), {type: 'danger'});
             return;
         }
-        this.model.stages.forEach((x) => x.transitions.forEach((t) => {
-            if (t.to === s.key) {
-                t.to = key;
-            }
-        }));
+        // For example "s1.clean" in a calculation, and {{s1.clean}} in a text.
+        const variable = NAME.test(old)
+            ? new RegExp('(^|[^a-z0-9_.])' + old + '(?=\\.(?:clean|raw|fraction)(?![a-z0-9_]))', 'g') : null;
+        const calculation = (text) => variable ? String(text).replace(variable, (all, before) => before + key) : text;
+        this.model.stages.forEach((x) => {
+            x.intro = x.intro.replace(/\{\{.*?\}\}/g, calculation);
+            x.ecf = calculation(x.ecf);
+            x.exports.forEach((one) => {
+                one.source = one.source.startsWith('expr:') ? calculation(one.source) : one.source;
+            });
+            x.transitions.forEach((t) => {
+                t.to = t.to === old ? key : t.to;
+                t.value = t.type === 'var_expr' ? calculation(t.value) : t.value;
+                t.setvars.forEach((v) => {
+                    v.expr = calculation(v.expr);
+                });
+            });
+        });
+        const node = this.canvas.querySelector('[data-key="' + CSS.escape(old) + '"]');
         s.key = key;
-        this.selected = key;
+        this.selected = this.selected === old ? key : this.selected;
+        if (node) {
+            node.dataset.key = key;
+            node.querySelector('.qms-node-title').textContent = s.title || key;
+        }
         this.write();
-        this.render();
+        this.showTexts(s);
+        this.drawEdges();
+    }
+
+    /**
+     * Show texts and calculations of the selected stage that were changed by a new key.
+     *
+     * @param {Object} s stage
+     */
+    showTexts(s) {
+        const fields = {ecf: s.ecf, intro: s.intro};
+        s.exports.forEach((x, i) => {
+            fields['export-source:' + i] = x.source.slice(x.source.indexOf(':') + 1);
+        });
+        s.transitions.forEach((t, i) => {
+            fields['rule-value:' + i] = t.value;
+            t.setvars.forEach((v, k) => {
+                fields['setvar-expr:' + i + ':' + k] = v.expr;
+            });
+        });
+        Object.entries(fields).forEach(([name, value]) => {
+            const field = this.inspector.querySelector('[data-qms-issue="' + name + '"]');
+            if (field && field.value !== value) {
+                field.value = value;
+            }
+        });
     }
 
     /**
@@ -1006,7 +1111,7 @@ class Builder {
         const str = this.str;
         const out = [];
         const add = (key, field, name, a, level = 'error') => out.push({key, field, level,
-            text: (str[name] || name).replace('{$a}', a === undefined ? '' : a)});
+            text: fill(str[name] || name, a === undefined ? '' : a)});
         const keys = {};
         const titles = {};
         this.model.stages.forEach((s) => {
@@ -1198,7 +1303,7 @@ class Builder {
             const badge = el('button', {'type': 'button',
                 'class': 'btn btn-sm ' + (errors.length ? 'btn-warning' : 'btn-outline-secondary'),
                 'aria-expanded': list.hidden ? 'false' : 'true', 'aria-controls': list.id,
-                text: errors.length ? this.str.issues.replace('{$a}', errors.length)
+                text: errors.length ? fill(this.str.issues, errors.length)
                     : this.str.warning + ' (' + warnings.length + ')',
                 'on': {click: () => {
                     list.hidden = !list.hidden;
@@ -1211,7 +1316,7 @@ class Builder {
             list.replaceChildren(el('ul', {'class': 'list-unstyled mb-0 small'}, issues.map((issue) => el('li', {}, [
                 el('button', {'type': 'button', 'class': 'btn btn-link btn-sm p-0 text-start' +
                     (issue.level === 'error' ? ' text-danger-emphasis' : ' text-warning-emphasis'),
-                text: (issue.key ? this.str.issue_stage.replace('{$a}', this.label(issue.key)) : this.str.issue_general) + ' '
+                text: (issue.key ? fill(this.str.issue_stage, this.label(issue.key)) : this.str.issue_general) + ' '
                     + issue.text,
                 'on': {click: () => this.goTo(issue)}}),
             ]))));
@@ -1302,16 +1407,23 @@ class Builder {
         const body = el('div', {}, [search, results]);
         let timer = null;
         let modal = null;
+        let turn = 0;
+        const say = (text, small = '') => el('div', {'class': 'list-group-item text-body-secondary' + small, text});
         const load = () => {
+            // Only the reply to the last search counts.
+            const mine = ++turn;
             const pending = new Pending('qtype_multistage/search');
             request('qtype_multistage_search_questions', {contextid: this.config.contextid, query: search.value, qtype: ''})
                 .then((data) => {
+                    if (mine !== turn) {
+                        return null;
+                    }
                     results.replaceChildren(...data.questions.map((q) => el('button', {'type': 'button',
                         'class': 'list-group-item list-group-item-action', 'on': {click: () => {
                             s.childquestionid = q.id;
                             s.child = {id: q.id, name: q.name, qtype: q.qtype, qtypename: q.qtypename, version: q.version,
                                 own: false, cmid: 0};
-                            if (!s.title.trim() || /^Stage \d+$/.test(s.title)) {
+                            if (this.isUntitled(s)) {
                                 s.title = q.name;
                             }
                             this.write();
@@ -1324,26 +1436,33 @@ class Builder {
                             + ' ' + q.version}),
                     ])));
                     if (!data.questions.length) {
-                        results.append(el('div', {'class': 'list-group-item text-body-secondary', text: str.nomatches}));
+                        results.append(say(str.nomatches));
                     }
                     if (data.more) {
-                        results.append(el('div', {'class': 'list-group-item small text-body-secondary', text: str.morematches}));
+                        results.append(say(str.morematches, ' small'));
                     }
                     return null;
                 })
-                .catch(showError)
+                .catch((error) => {
+                    // Next to the field: a window for every letter typed without a connection would be in the way.
+                    if (mine === turn) {
+                        results.replaceChildren(say(error.message));
+                    }
+                })
                 .finally(() => pending.resolve());
         };
         search.addEventListener('input', () => {
             window.clearTimeout(timer);
             timer = window.setTimeout(load, 300);
         });
-        Modal.create({title: str.pickquestion, body, large: true, show: true, removeOnClose: true}).then((m) => {
+        const options = {title: str.pickquestion, body, large: true, show: true, removeOnClose: true};
+        this.once('search', () => Modal.create(options).then((m) => {
             modal = m;
+            m.getRoot().on(ModalEvents.hidden, () => window.clearTimeout(timer));
             load();
             window.setTimeout(() => search.focus(), 200);
             return m;
-        }).catch(Notification.exception);
+        }));
     }
 
     /**
@@ -1379,16 +1498,32 @@ class Builder {
                 // Different origin or not loaded: the full page still works.
             }
         });
-        this.editing = s.key;
-        Modal.create({title: this.str.editwindow, body: frame, large: true, show: true, removeOnClose: true})
+        const options = {title: this.str.editwindow, body: frame, large: true, show: true, removeOnClose: true};
+        this.once('editor', () => Modal.create(options)
             .then((modal) => {
+                this.editing = s;
                 this.editModal = modal;
                 modal.getRoot().addClass('qms-editmodal');
                 modal.getRoot().on(ModalEvents.hidden, () => {
                     this.editModal = null;
                 });
                 return modal;
-            }).catch(Notification.exception);
+            }));
+    }
+
+    /**
+     * Do something that takes a moment, and ignore further clicks on the same button until it is done.
+     *
+     * @param {string} name
+     * @param {Function} action returns a promise
+     * @returns {Promise}
+     */
+    once(name, action) {
+        if (this.running?.has(name)) {
+            return Promise.resolve();
+        }
+        this.running = (this.running ?? new Set()).add(name);
+        return action().catch(showError).finally(() => this.running.delete(name));
     }
 
     /**
@@ -1423,6 +1558,7 @@ class Builder {
             } else {
                 this.model.stages = this.model.stages.concat(done);
             }
+            this.unreadable = false;
             if (!this.model.stages.some((x) => x.initial) && this.model.stages.length) {
                 this.model.stages[0].initial = 1;
             }
@@ -1439,15 +1575,13 @@ class Builder {
      * @param {string} name preset
      */
     applyPreset(name) {
-        const go = () => this.loadBlueprint(JSON.parse(JSON.stringify(PRESETS[name])).map((b) => Object.assign({initial: 0}, b,
-            {initial: b.key === 's1' ? 1 : 0})), true)
-            .then(() => addToast(this.str.presetdone))
-            .catch(showError);
-        if (this.model.stages.some((s) => s.childquestionid)) {
-            Notification.saveCancelPromise(this.str.presets, this.str.presetconfirm, this.str.presets).then(go).catch(() => null);
-        } else {
-            go();
-        }
+        const stages = JSON.parse(JSON.stringify(PRESETS[name])).map((b) => Object.assign(b, {initial: b.key === 's1' ? 1 : 0}));
+        const go = () => this.loadBlueprint(stages, true).then(() => addToast(this.str.presetdone));
+        this.once('blueprint', () => this.model.stages.some((s) => s.childquestionid)
+            ? Notification.saveCancelPromise(this.str.presets, this.str.presetconfirm, this.str.presets)
+                .then(() => true, () => false)
+                .then((yes) => yes ? go() : null)
+            : go());
     }
 
     /**
@@ -1468,14 +1602,13 @@ class Builder {
                     return;
                 }
                 const stages = Array.isArray(data) ? data : (data && data.stages);
-                if (!Array.isArray(stages) || !stages.length) {
+                if (!isList(stages) || !stages.length) {
                     e.preventDefault();
                     addToast(this.str.importfailed, {type: 'danger'});
                     return;
                 }
-                this.loadBlueprint(stages.slice(0, this.config.maxstages), true)
-                    .then(() => addToast(this.str.importdone))
-                    .catch(showError);
+                this.once('blueprint', () => this.loadBlueprint(stages.slice(0, this.config.maxstages), true)
+                    .then(() => addToast(this.str.importdone)));
             });
             return modal;
         }).catch(Notification.exception);
@@ -1524,7 +1657,6 @@ export const init = () => {
         host.hidden = false;
         // The JSON field stays available behind a toggle, for experts and as a fallback.
         const row = field.closest('.fitem') || field.parentNode;
-        row.hidden = true;
         // Errors found by the server on save sit under the hidden JSON field: show them in the builder.
         const servererror = row.querySelector('.invalid-feedback, .form-control-feedback, [id^="id_error_"]');
         if (servererror && servererror.textContent.trim()) {
@@ -1539,18 +1671,24 @@ export const init = () => {
             box.replaceChildren(alert);
             alert.focus();
         }
-        const toggle = el('button', {'type': 'button', 'class': 'btn btn-link btn-sm', text: str.showjson,
-            'aria-expanded': 'false', 'on': {click: () => {
+        const builder = new Builder(host, field, config, str);
+        // A text that is no definition is shown: only there it can be put right.
+        row.hidden = !builder.unreadable;
+        const toggle = el('button', {'type': 'button', 'class': 'btn btn-link btn-sm',
+            text: row.hidden ? str.showjson : str.hidejson,
+            'aria-expanded': row.hidden ? 'false' : 'true', 'on': {click: () => {
                 row.hidden = !row.hidden;
                 toggle.textContent = row.hidden ? str.showjson : str.hidejson;
                 toggle.setAttribute('aria-expanded', row.hidden ? 'false' : 'true');
             }}});
         host.after(toggle);
-        const builder = new Builder(host, field, config, str);
         field.addEventListener('change', (e) => {
             if (e.isTrusted) {
                 // Edited by hand: reload the builder from the JSON.
                 builder.model = builder.read();
+                if (builder.unreadable) {
+                    addToast(str.importfailed, {type: 'danger'});
+                }
                 if (!builder.stage(builder.selected)) {
                     builder.selected = builder.model.stages.length ? builder.model.stages[0].key : null;
                 }

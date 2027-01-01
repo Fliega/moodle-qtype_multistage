@@ -145,6 +145,14 @@ final class piping {
             if (floor((float)$value) == $value && abs((float)$value) < 1e15) {
                 return (string)(int)$value;
             }
+            $size = abs((float)$value);
+            if ($size < 1e-6 || $size >= 1e21) {
+                // For example 1.5e-7, which can be typed into a question like this.
+                return preg_replace('~\.?0*e\+?~', 'e', sprintf('%.5e', $value));
+            }
+            if ($size < 1e-3) {
+                return rtrim(sprintf('%.11F', $value), '0');
+            }
             return rtrim(rtrim(sprintf('%.6F', $value), '0'), '.');
         }
         return (string)$value;

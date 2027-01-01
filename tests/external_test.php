@@ -325,6 +325,26 @@ final class external_test extends \externallib_advanced_testcase {
     }
 
     /**
+     * With silent progression the page and the reply say nothing about scores, feedback or right answers of locked stages.
+     */
+    public function test_silent_stages_tell_nothing(): void {
+        [$qubaid, $slot] = $this->attempt([], 'student', ['feedbackmode' => 'silent']);
+        foreach (['40', '54000'] as $answer) {
+            $result = $this->call('qtype_multistage_advance_stage', ['qubaid' => $qubaid, 'slot' => $slot, 'action' => 'commit',
+                'formdata' => $this->formdata($qubaid, $slot, $answer)]);
+            $this->assertSame(['sequencecheck', 'outcome', 'message', 'terminal'], array_keys($result['data']));
+            engine::reset_cache();
+            $quba = \question_engine::load_questions_usage_by_activity($qubaid);
+            $options = \mod_quiz\quiz_attempt::create_from_usage_id($qubaid)->get_display_options(false);
+            $html = $quba->render_question($slot, $options);
+            $this->assertStringContainsString('value="' . $answer . '"', $html);
+            foreach (['Checked', 'qms-score', 'rightanswer', 'correct', '48000', 'partially'] as $text) {
+                $this->assertStringNotContainsStringIgnoringCase($text, $html);
+            }
+        }
+    }
+
+    /**
      * The question editor returns with the session key, which the landing page checks.
      */
     public function test_return_address_has_the_session_key(): void {
@@ -435,6 +455,22 @@ final class external_test extends \externallib_advanced_testcase {
         $result = $this->call('qtype_multistage_search_questions', ['contextid' => $context->id, 'query' => 'n<30']);
         $this->assertSame([$name], array_column($result['data']['questions'], 'name'));
         $this->assertSame(['Lab & theory, p<0.05'], array_column($result['data']['questions'], 'category'));
+    }
+
+    /**
+     * The name of a question bank is complete in the search of the builder.
+     */
+    public function test_name_of_a_bank_with_signs(): void {
+        [, , , , $context] = $this->attempt();
+        $this->setAdminUser();
+        $course = $context->get_course_context();
+        $name = 'Lab & "theory", p<0.05';
+        $bank = $this->getDataGenerator()->create_module('qbank', ['course' => $course->instanceid, 'name' => $name]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $category = $generator->create_question_category(['contextid' => \context_module::instance($bank->cmid)->id]);
+        $generator->create_question('truefalse', null, ['category' => $category->id, 'name' => 'In the other bank']);
+        $result = $this->call('qtype_multistage_search_questions', ['contextid' => $context->id, 'query' => 'other bank']);
+        $this->assertSame([$name], array_column($result['data']['questions'], 'bank'));
     }
 
     /**

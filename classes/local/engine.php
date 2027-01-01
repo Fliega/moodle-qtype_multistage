@@ -296,7 +296,14 @@ final class engine {
             return null;
         }
         try {
-            return expression::evaluate($stage->ecf, $vars);
+            $expression = new expression($stage->ecf);
+            foreach ($expression->variables() as $name) {
+                if (trim((string)($vars[$name] ?? '')) === '') {
+                    // Nothing was answered there. The answer of the teacher stays, else 0 would be right from now on.
+                    return null;
+                }
+            }
+            return $expression->value($vars);
         } catch (expression_error $e) {
             return null;
         }

@@ -27,32 +27,47 @@
 
 import Config from 'core/config';
 import Notification from 'core/notification';
+import Prefetch from 'core/prefetch';
 import {getString} from 'core/str';
 
 /** Longest wait for a reply, in milliseconds. Grading a stage can take some seconds, for example with STACK. */
 const TIMEOUT = 60000;
+
+/** @type {Promise<string>} Loaded with the page: when the text is needed, there may be no connection. */
+const noanswer = getString('noanswer', 'qtype_multistage').catch(() => '');
+
+/** @type {Promise<string>} Title of the message, loaded with the page too. */
+const title = getString('error', 'moodle').catch(() => '');
+
+Prefetch.prefetchTemplate('core/local/modal/alert');
 
 /**
  * Call a web service.
  *
  * @param {string} methodname
  * @param {Object} args
- * @returns {Promise<Object>}
+ * @returns {Promise<Object>} fails with the reason the server gave, or with a plain message if there was no proper reply
  */
 export const request = async(methodname, args) => {
-    const response = await fetch(Config.wwwroot + '/lib/ajax/service.php?sesskey=' + Config.sesskey + '&info=' + methodname, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify([{index: 0, methodname, args}]),
-        signal: AbortSignal.timeout(TIMEOUT),
-    });
-    if (!response.ok) {
-        throw new Error('HTTP ' + response.status + ' ' + response.statusText);
+    let result = null;
+    try {
+        const response = await fetch(Config.wwwroot + '/lib/ajax/service.php?sesskey=' + Config.sesskey + '&info=' + methodname, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify([{index: 0, methodname, args}]),
+            signal: AbortSignal.timeout(TIMEOUT),
+        });
+        const reply = response.ok ? await response.json() : null;
+        result = Array.isArray(reply) ? reply[0] : reply;
+    } catch (e) {
+        // No connection, no reply in time, or an error page: the same advice for all of them.
+        result = null;
     }
-    const reply = await response.json();
-    const result = Array.isArray(reply) ? reply[0] : reply;
+    if (!result) {
+        throw new Error(await noanswer);
+    }
     if (result.error) {
-        throw result.exception ?? result;
+        throw result.exception ?? (result.errorcode ? result : new Error(await noanswer));
     }
     return result.data;
 };
@@ -71,9 +86,4 @@ export const sessionEnded = (error) => ['servicerequireslogin', 'invalidsesskey'
  * @param {Error|Object} error
  * @returns {Promise}
  */
-export const showError = async(error) => {
-    if (sessionEnded(error)) {
-        return Notification.alert(await getString('error', 'moodle'), error.message);
-    }
-    return Notification.exception(error);
-};
+export const showError = async(error) => Notification.alert(await title, error?.message || await noanswer);

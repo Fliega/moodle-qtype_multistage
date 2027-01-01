@@ -202,6 +202,7 @@ $string['navmode_help'] = 'Strict: a locked stage cannot be changed, so later st
 $string['navmode_strict'] = 'Strict: locked stages stay locked';
 $string['needsmodule'] = 'Questions can be created and edited here when the question belongs to a question bank or quiz. You can still choose questions from the bank.';
 $string['newstagequestion'] = 'Stage question';
+$string['noanswer'] = 'The server did not answer. Everything you entered is still on this page. Check your connection and try again.';
 $string['nomatches'] = 'No questions found.';
 $string['noquestion'] = 'No question yet';
 $string['nostages'] = 'This question has no stages yet. Edit the question and add stages before using it.';
