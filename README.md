@@ -65,13 +65,13 @@ The [reference](docs/reference.md#known-limitations) has the full list.
 ## Quality
 
 <details>
-<summary>110 unit tests, and 3,000 random paths compared with a separate calculation. Not tried with STACK or CodeRunner as stages.</summary>
+<summary>120 unit tests, and 3,000 random paths compared with a separate calculation. Not tried with STACK or CodeRunner as stages.</summary>
 
 <br>
 
 | What | How much (version 1.1.2) |
 |---|---|
-| Unit tests | 110 tests with 417 checks, Moodle 5.3, PostgreSQL and MariaDB |
+| Unit tests (1.1.4) | 120 tests with 469 checks, Moodle 5.3, PostgreSQL and MariaDB |
 | Browser tests | 18 scenarios with 307 steps in Chrome on Moodle 5.3, with accessibility checks; in Firefox with version 1.1.1 |
 | JavaScript | 28 tests of the scripts of the page with Node, among them slow, silent and refusing servers |
 | Grading (1.0.14) | 3,000 random paths through 250 random questions, 750 of them regraded |
