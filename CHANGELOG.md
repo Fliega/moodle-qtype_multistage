@@ -1,6 +1,15 @@
 <!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.1.4 (2027-01-01)
+
+- Moodle XML: a scenario whose stage questions are not in the target question bank is no longer refused. Its stages, rules,
+  weights and settings are imported as a draft, a message names the stages without a question, and the question can be used
+  once they are filled.
+- A stage is linked on import only to the one question of that bank with the same ID number and the same question type, and
+  only if the importing person may use it. Before, the type, the permission and a second question with the same number were
+  not checked.
+
 ## 1.1.3 (2027-01-01)
 
 - Every template and stylesheet names its copyright holder and licence, as Moodle asks for. Nothing changes in use.

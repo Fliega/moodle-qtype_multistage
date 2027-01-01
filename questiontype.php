@@ -27,6 +27,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/questionlib.php');
 
+use core_question\local\bank\question_version_status;
 use qtype_multistage\local\children;
 use qtype_multistage\local\graph;
 
@@ -153,6 +154,15 @@ class qtype_multistage extends question_type {
                 ]);
             }
         }
+        if (!empty($fromform->importedasdraft)) {
+            // The import makes every question ready before its options are saved.
+            $DB->set_field(
+                'question_versions',
+                'status',
+                question_version_status::QUESTION_STATUS_DRAFT,
+                ['questionid' => $fromform->id]
+            );
+        }
         return true;
     }
 
@@ -244,7 +254,7 @@ class qtype_multistage extends question_type {
 
     #[\Override]
     public function import_from_xml($data, $question, qformat_xml $format, $extra = null) {
-        global $DB, $OUTPUT;
+        global $OUTPUT;
         if (!isset($data['@']['type']) || $data['@']['type'] !== 'multistage') {
             return false;
         }
@@ -253,32 +263,26 @@ class qtype_multistage extends question_type {
         foreach (self::OPTIONFIELDS as $field) {
             $question->$field = $format->getpath($data, ['#', $field, 0, '#'], self::DEFAULTS[$field]);
         }
-        $payload = json_decode($format->getpath($data, ['#', 'stages', 0, '#'], '{}'));
-        $stages = $payload->graph->stages ?? [];
-        $contextid = $format->category->contextid ?? null;
-        foreach ($stages as $stage) {
-            $ref = $payload->children->{$stage->key} ?? null;
-            $stage->childquestionid = 0;
-            if ($ref && !empty($ref->idnumber) && $contextid) {
-                // Look the stage question up by its id number in the bank the question is imported into.
-                $stage->childquestionid = (int)$DB->get_field_sql("
-                        SELECT MAX(qv.questionid)
-                          FROM {question_bank_entries} qbe
-                          JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
-                          JOIN {question_versions} qv ON qv.questionbankentryid = qbe.id
-                         WHERE qc.contextid = ? AND qbe.idnumber = ?", [$contextid, $ref->idnumber]);
-            }
+        $payload = json_decode((string)$format->getpath($data, ['#', 'stages', 0, '#'], '{}'));
+        $graph = graph::from_json((string)json_encode($payload->graph ?? null));
+        $contextid = (int)($format->category->contextid ?? 0);
+        $empty = [];
+        foreach ($graph->stages as $stage) {
+            // The number in the file belongs to the site it was exported from.
+            $stage->childquestionid = children::find_for_import($payload->children->{$stage->key} ?? null, $contextid);
             if (!$stage->childquestionid) {
-                // The method qformat_default::error() is protected: show the reason ourselves, then decline the question.
-                echo $OUTPUT->notification(get_string(
-                    'importchildmissing',
-                    'qtype_multistage',
-                    ['stage' => s($stage->title), 'name' => s($ref->name ?? '')]
-                ) . ' (' . s($question->name) . ')', 'error');
-                return false;
+                $empty[] = s($stage->title);
             }
         }
-        $question->definition = json_encode(['stages' => $stages]);
+        $question->definition = $graph->to_json();
+        // Without all its questions the scenario is a draft: it can be completed, but no quiz can use it yet.
+        $question->importedasdraft = (bool)$empty;
+        if ($empty) {
+            echo $OUTPUT->notification(get_string('importstagesempty', 'qtype_multistage', [
+                'question' => s($question->name),
+                'stages' => implode(', ', $empty),
+            ]), 'warning');
+        }
         return $question;
     }
 }

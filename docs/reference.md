@@ -126,8 +126,11 @@ new stage. The dark mode of Boost is supported.
 - After a restore, locked stages of old attempts show the recorded answer summary instead of the full question.
 - Questions created in the builder are hidden in the bank. With *Show hidden questions*, they appear in the category
   *Multistage sub-questions*.
-- Moodle XML contains the stage questions only as references with their ID numbers. Questions created in the builder have
-  none, so an import on another site is refused with a message. Use backup and restore instead.
+- Moodle XML contains stages, rules and settings, and the stage questions only as references with ID number and type. On
+  import, a stage is linked if the target question bank has exactly one such question and the importing person may use it.
+  Otherwise the stage stays empty and the scenario is saved as a draft, which no quiz can use until the stages are filled.
+  Questions created in the builder have no ID number. Stage questions in the same file are not found either, because Moodle
+  reads the whole file before it saves the first question: import them first. Backup and restore moves everything.
 - The editing window for a stage question is the normal question editor inside a dialogue. Some question types with heavy
   editors may need more room.
 - Regrading applies changed weights and penalties to the stored stage scores. A change to the grading of a stage question

@@ -26,8 +26,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_multistage';
-$plugin->version   = 2027010101;
-$plugin->release   = '1.1.3';
+$plugin->version   = 2027010102;
+$plugin->release   = '1.1.4';
 $plugin->requires  = 2025100600; // Moodle 5.1.
 $plugin->supported = [501, 503];
 $plugin->maturity  = MATURITY_STABLE;
