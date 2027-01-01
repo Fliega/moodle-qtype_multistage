@@ -11,3 +11,9 @@ Notes for administrators and developers who move between versions of Multistage.
 
 Changes that need action, and changes to an API or the database, are listed here by version from now on. Earlier ones are
 described in the changelog.
+
+## 1.1.2
+
+Marks that are stored stay as they are. Regrade a quiz if its scenario carries answers forward and students typed numbers such as
+`0,125`, `.5 A`, `3x10^4` or `1.234,5`, or left such a stage empty: the later stages were marked with a wrong value. The regrade can
+lower a mark too, when an empty stage had made 0 the right answer. Use *Dry run* in the quiz report *Grades* first to see the changes.

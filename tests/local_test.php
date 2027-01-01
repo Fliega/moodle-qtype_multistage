@@ -56,6 +56,13 @@ final class local_test extends \basic_testcase {
             'if' => ["if(x > 1, 'big', 'small')", ['x' => 5], 'big'],
             'numbers from text' => ["num('4,000 U') + 1", [], 4001.0],
             'too large for a number' => ["num('1e999') + 1", [], 1.0],
+            'an eighth with a decimal comma' => ["num('0,125 m')", [], 0.125],
+            'four decimals' => ["num('12,3456')", [], 12.3456],
+            'points for thousands' => ["num('1.234.567,5 kg')", [], 1234567.5],
+            'typed power of ten' => ["num('3x10^4 Pa') + num('-2,5×10^-3') + num('2*10**2')", [], 30199.9975],
+            'no digit before the point' => ["num('.5 A') + num(',25 A')", [], 0.75],
+            'minus sign from a document' => ["num('\u{2212}5 °C')", [], -5.0],
+            'narrow space' => ["num('12\u{202f}500 kg')", [], 12500.0],
             'contains' => ["contains(s1.clean, 'aspirin')", ['s1.clean' => 'Administer Aspirin'], true],
         ];
     }
@@ -75,6 +82,19 @@ final class local_test extends \basic_testcase {
         } else {
             $this->assertSame($expected, $value);
         }
+    }
+
+    /**
+     * Calculated values in texts: small ones do not become 0.
+     */
+    public function test_format_of_numbers(): void {
+        $values = ['0' => 0.0, '12' => 12.0, '0.1' => 0.1, '-2.345679' => -2.3456789, '0.00012345679' => 0.000123456789,
+            '1.5e-7' => 0.00000015, '-2e-9' => -2e-9, '1.60218e-19' => 1.602176634e-19, '6.02214e23' => 6.02214076e23,
+            '1234567890123456' => 1234567890123456.0];
+        foreach ($values as $expected => $value) {
+            $this->assertSame((string)$expected, \qtype_multistage\local\piping::format($value));
+        }
+        $this->assertSame('x = 1.5e-7', \qtype_multistage\local\piping::apply('x = {{= a / 1e7}}', ['a' => '1,5'], false));
     }
 
     /**

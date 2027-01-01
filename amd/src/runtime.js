@@ -26,7 +26,6 @@
 
 import ModalEvents from 'core/modal_events';
 import ModalSaveCancel from 'core/modal_save_cancel';
-import Notification from 'core/notification';
 import Pending from 'core/pending';
 import Prefetch from 'core/prefetch';
 import {add as addToast} from 'core/toast';
@@ -43,7 +42,30 @@ const RETRY_DELAY = 10000;
 const REFUSED = ['erroutofdate', 'errnotactive', 'errnoactivestage', 'errtimeup', 'attemptalreadyclosed'];
 
 /** @type {Object} Texts that are needed when the server cannot be reached, loaded with the page. */
-const texts = {saving: '', draftsaved: '', draftfailed: '', leaveunsaved: '', leaveanyway: ''};
+const texts = {saving: '', draftsaved: '', draftfailed: '', leaveunsaved: '', leaveanyway: '', confirmlocktitle: '',
+    confirmlock: '', lockandcontinue: '', confirmreopentitle: '', confirmreopen: '', reopen: ''};
+
+/** @type {Promise|null} The texts on their way. */
+let loading = null;
+
+/**
+ * Load the texts once. After a failure the next call tries again.
+ *
+ * @returns {Promise}
+ */
+const loadTexts = () => {
+    const keys = Object.keys(texts);
+    loading = loading ?? getStrings(keys.map((key) => ({key, component: 'qtype_multistage'}))).then((values) => {
+        keys.forEach((key, i) => {
+            texts[key] = values[i];
+        });
+        return texts;
+    }).catch((error) => {
+        loading = null;
+        throw error;
+    });
+    return loading;
+};
 
 /**
  * Call the web service.
@@ -349,41 +371,66 @@ class Runtime {
      * @returns {Promise<boolean>}
      */
     confirmLeave(waiting) {
-        return ModalSaveCancel.create({title: texts.draftfailed, body: texts.leaveunsaved,
-            buttons: {save: texts.leaveanyway}, show: true, removeOnClose: true})
+        return this.ask(texts.draftfailed, texts.leaveunsaved, texts.leaveanyway, () => waiting.resolve());
+    }
+
+    /**
+     * Ask a question.
+     *
+     * @param {string} title
+     * @param {string} body
+     * @param {string} label text of the button that says yes
+     * @param {Function} shown called when the question is on the screen
+     * @returns {Promise<boolean>}
+     */
+    ask(title, body, label, shown = () => null) {
+        return ModalSaveCancel.create({title, body, buttons: {save: label}, show: true, removeOnClose: true})
             .then((modal) => new Promise((resolve) => {
                 modal.getRoot().on(ModalEvents.save, () => resolve(true));
                 modal.getRoot().on(ModalEvents.hidden, () => resolve(false));
-                waiting.resolve();
+                shown();
             }));
     }
 
     /**
+     * Ask before an action that cannot be taken back. A second click while the question opens does nothing.
+     *
+     * @param {string[]} keys texts of the title, the question and the button
+     * @param {Function} action what to do after a yes
+     * @returns {Promise}
+     */
+    confirm(keys, action) {
+        if (this.asking || this.busy) {
+            return Promise.resolve();
+        }
+        this.asking = true;
+        return loadTexts()
+            .then(() => this.ask(...keys.map((key) => texts[key])))
+            .finally(() => {
+                this.asking = false;
+            })
+            .then((yes) => yes ? action() : null)
+            .catch(showError);
+    }
+
+    /**
      * Ask before locking: a locked answer cannot be changed in strict mode.
+     *
+     * @returns {Promise}
      */
     confirmCommit() {
-        getStrings([
-            {key: 'confirmlocktitle', component: 'qtype_multistage'},
-            {key: 'confirmlock', component: 'qtype_multistage'},
-            {key: 'lockandcontinue', component: 'qtype_multistage'},
-        ]).then(([title, body, label]) => Notification.saveCancelPromise(title, body, label))
-            .then(() => this.run('commit', {formdata: this.active() ? serialise(this.active()) : ''}))
-            .catch(() => null);
+        return this.confirm(['confirmlocktitle', 'confirmlock', 'lockandcontinue'],
+            () => this.run('commit', {formdata: this.active() ? serialise(this.active()) : ''}));
     }
 
     /**
      * Ask before reopening an earlier stage.
      *
      * @param {string} stagekey stage
+     * @returns {Promise}
      */
     confirmReopen(stagekey) {
-        getStrings([
-            {key: 'confirmreopentitle', component: 'qtype_multistage'},
-            {key: 'confirmreopen', component: 'qtype_multistage'},
-            {key: 'reopen', component: 'qtype_multistage'},
-        ]).then(([title, body, label]) => Notification.saveCancelPromise(title, body, label))
-            .then(() => this.run('reopen', {stagekey}))
-            .catch(() => null);
+        return this.confirm(['confirmreopentitle', 'confirmreopen', 'reopen'], () => this.run('reopen', {stagekey}));
     }
 
     /**
@@ -449,7 +496,8 @@ class Runtime {
                 // The answer is still on the page and has to be saved before the page is left. If only the reply was lost,
                 // saving brings the sequence check up to date.
                 this.retryLater(error);
-                return showError(error);
+                // Nobody asked for a sync: it says so next to the button and does not open a window over the question.
+                return action === 'sync' ? this.status(error.message) : showError(error);
             }))
             .catch(showError)
             .finally(() => {
@@ -544,12 +592,8 @@ export const init = (config) => {
     root.dataset.qmsReady = '1';
     if (!Runtime.instances.length) {
         Prefetch.prefetchTemplate(ModalSaveCancel.TEMPLATE);
-        const keys = Object.keys(texts);
-        getStrings(keys.map((key) => ({key, component: 'qtype_multistage'})))
-            .then((values) => keys.forEach((key, i) => {
-                texts[key] = values[i];
-            }))
-            .catch(Notification.exception);
+        // Without them the page works: the next button that needs them loads them again.
+        loadTexts().catch(() => null);
     }
     Runtime.instances = Runtime.instances.filter((r) => document.contains(r.root));
     Runtime.instances.push(new Runtime(root, config));

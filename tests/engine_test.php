@@ -130,6 +130,22 @@ final class engine_test extends \advanced_testcase {
     }
 
     /**
+     * Whoever leaves stage 1 empty does not get marks for a 0 in stage 2: the answer of the teacher counts there.
+     */
+    public function test_nothing_to_carry_forward(): void {
+        foreach (['0' => 0.0, '54000' => 2 / 3] as $answer => $expected) {
+            $this->start();
+            $engine = $this->engine();
+            $engine->question->graph->stage('s1')->transitions[0]->value = '0';
+            $this->answer($engine, '');
+            $this->assertSame('s2', $engine->state->active->key);
+            $this->answer($engine, (string)$answer);
+            $this->quba->finish_all_questions();
+            $this->assertEqualsWithDelta($expected, $this->quba->get_question_fraction($this->slot), 1e-7);
+        }
+    }
+
+    /**
      * In strict mode the stored answer counts, so 48000 is wrong.
      */
     public function test_strict_ecf(): void {

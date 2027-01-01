@@ -71,6 +71,7 @@ class search_questions extends external_api {
         require_capability('moodle/question:add', $context);
 
         $contexts = [$context->id => $context];
+        $banks = [];
         $coursecontext = $context->get_course_context(false);
         if ($coursecontext) {
             $modinfo = get_fast_modinfo($coursecontext->instanceid);
@@ -79,6 +80,7 @@ class search_questions extends external_api {
                     $cmcontext = \context_module::instance($cm->id);
                     if ($cm->uservisible && has_capability('moodle/question:useall', $cmcontext)) {
                         $contexts[$cmcontext->id] = $cmcontext;
+                        $banks[$cmcontext->id] = plain_text::format($cm->name, ['context' => $cmcontext]);
                     }
                 }
             }
@@ -127,7 +129,7 @@ class search_questions extends external_api {
                 'qtypename' => \question_bank::get_qtype_name($row->qtype),
                 'version' => (int)$row->version,
                 'category' => plain_text::format($row->categoryname),
-                'bank' => $contexts[$row->contextid]->get_context_name(false, true, false),
+                'bank' => $banks[$row->contextid] ?? $contexts[$row->contextid]->get_context_name(false, true, false),
             ];
         }
         return ['questions' => $out, 'more' => count($rows) > self::LIMIT];

@@ -322,11 +322,18 @@ final class expression {
         }
         if (is_string($value)) {
             // Accept "4,000 U" or "42,5" as typed by students: keep the first number.
-            $clean = str_replace([' ', "\u{00a0}", "'"], '', $value);
-            if (preg_match('~^-?\d{1,3}(,\d{3})+(\.\d+)?~', $clean, $m)) {
+            $clean = str_replace([' ', "\u{00a0}", "\u{2009}", "\u{202f}", "'", "\u{2019}"], '', $value);
+            $clean = str_replace("\u{2212}", '-', $clean);
+            // The numerical question takes 3x10^4 and 3*10**4 for 3e4, and so does a calculation with its answer.
+            $clean = preg_replace('~(?<=\d)(?:x|\*|×)10(?:\^|\*\*)(?=[+-]?\d)~u', 'e', $clean) ?? $clean;
+            // A group of thousands never starts with a zero: 0,125 is an eighth.
+            if (preg_match('~^-?[1-9]\d{0,2}(,\d{3})+(?!\d)(\.\d+)?~', $clean, $m)) {
                 return (float)str_replace(',', '', $m[0]);
             }
-            if (preg_match('~-?\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?~', $clean, $m)) {
+            if (preg_match('~^-?[1-9]\d{0,2}(\.\d{3})+,\d+~', $clean, $m)) {
+                return (float)str_replace(['.', ','], ['', '.'], $m[0]);
+            }
+            if (preg_match('~-?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:[eE][+-]?\d+)?~', $clean, $m)) {
                 return (float)str_replace(',', '.', $m[0]);
             }
         }
