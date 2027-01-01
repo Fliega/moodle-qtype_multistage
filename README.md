@@ -52,7 +52,8 @@ wildcards, and STACK questions receive numeric variables. All other types can sh
 <br>
 
 - Multistage and random questions cannot be stages.
-- Moodle XML holds the stages only as references. To move questions to another site, use backup and restore.
+- Moodle XML carries the structure, not the stage questions. In another question bank the scenario arrives as a draft whose
+  stages have to be filled. To move everything, use backup and restore.
 - A regrade applies new weights and penalties, but not a changed grading of a stage question.
 - The quiz statistics treat the whole question as one. After a restore, old attempts show the recorded answers of locked stages,
   not the full questions.

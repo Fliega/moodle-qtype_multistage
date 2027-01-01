@@ -173,8 +173,12 @@ Cases marked (automatic) are also covered by one of these tests. Try them by han
   (automatic)
 - [ ] TP-65 Save every question without a change. Stages, rules and settings are the same as before.
 - [ ] TP-66 Open the form as `...tutor` and as a student. Both are refused.
-- [ ] TP-67 Export as Moodle XML and import on the same site. With ID numbers on the stage questions the copy is complete,
-  without them the import is refused with a message.
+- [ ] TP-67 Give the stage questions ID numbers, export the scenario as Moodle XML and import it into the same question bank.
+  The copy is complete and ready.
+- [ ] TP-87 Import the same file into another course. The scenario is a draft with all stages, rules and weights, the message
+  names the empty stages, and the quiz does not offer it. Fill the stages, save it as ready, and add it to a quiz.
+- [ ] TP-88 Put a second question with the same ID number into another category of the bank and import again. That stage stays
+  empty. Repeat it as a teacher who may not use the questions of others.
 - [ ] TP-84 Scenario with three stages side by side, window of 1100 pixels: scroll the map to both ends. No stage is cut off.
 
 ## Reports, regrading and copies, as a teacher

@@ -182,6 +182,45 @@ final class children {
     }
 
     /**
+     * The question an imported stage uses.
+     *
+     * Only a question of the target bank counts, and only when nothing about it is in doubt: one single question has the
+     * ID number, it has the same type as in the file, and the importing person could also choose it in the form.
+     *
+     * @param mixed $reference what the file says about the question: idnumber, name and qtype
+     * @param int $contextid context of the question bank the file is imported into
+     * @return int question id, or 0 when the stage has to stay without a question
+     */
+    public static function find_for_import(mixed $reference, int $contextid): int {
+        global $DB;
+        $idnumber = $reference->idnumber ?? null;
+        $qtype = $reference->qtype ?? null;
+        if (!$contextid || !is_scalar($idnumber) || (string)$idnumber === '' || !is_string($qtype)) {
+            return 0;
+        }
+        // ID numbers are unique inside of a category only.
+        $entries = $DB->get_fieldset_sql("
+                SELECT qbe.id
+                  FROM {question_bank_entries} qbe
+                  JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
+                 WHERE qc.contextid = ? AND qbe.idnumber = ?", [$contextid, (string)$idnumber]);
+        if (count($entries) !== 1) {
+            return 0;
+        }
+        $versions = $DB->get_records_sql("
+                SELECT q.id, q.qtype
+                  FROM {question_versions} qv
+                  JOIN {question} q ON q.id = qv.questionid
+                 WHERE qv.questionbankentryid = ? AND qv.status <> ?
+              ORDER BY qv.version DESC", [reset($entries), question_version_status::QUESTION_STATUS_DRAFT], 0, 1);
+        $question = reset($versions);
+        if (!$question || $question->qtype !== $qtype || self::check((int)$question->id) !== null) {
+            return 0;
+        }
+        return (int)$question->id;
+    }
+
+    /**
      * Question types offered in the builder.
      *
      * @return array list of ['name', 'label', 'blueprint']
