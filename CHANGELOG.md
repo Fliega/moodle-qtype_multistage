@@ -1,6 +1,10 @@
 <!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.1.3 (2027-01-01)
+
+- Every template and stylesheet names its copyright holder and licence, as Moodle asks for. Nothing changes in use.
+
 ## 1.1.2 (2027-01-01)
 
 Regrading a quiz can change marks: see the first two points.
